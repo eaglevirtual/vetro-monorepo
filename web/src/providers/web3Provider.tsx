@@ -14,7 +14,7 @@ import {
   safeWallet,
   walletConnectWallet,
 } from "@rainbow-me/rainbowkit/wallets";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { createRpcTransport, vetroLinks } from "@vetro-protocol/core";
 import { Trans } from "react-i18next";
 import { WagmiProvider } from "wagmi";
@@ -24,6 +24,8 @@ import {
   inlineLinkClassName,
 } from "../components/base/externalLink";
 import { allChains } from "../networks";
+
+import { queryClient } from "./queryClient";
 
 export const config = getDefaultConfig({
   appIcon: "https://app.vetro.org/vetroLogo.png",
@@ -47,10 +49,6 @@ export const config = getDefaultConfig({
       ],
     },
   ],
-});
-
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1 } },
 });
 
 const WalletDisclaimer: DisclaimerComponent = ({ Text }) => (
