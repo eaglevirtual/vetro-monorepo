@@ -8,14 +8,12 @@ import { VaultHeader } from "components/earn/vaultHeader";
 import { EarnIcon } from "components/navbar/earnIcon";
 import { StripedDivider } from "components/stripedDivider";
 import { TokenLogo } from "components/tokenLogo";
-import { useCanonicalRoute } from "hooks/useCanonicalRoute";
 import { useShareToken } from "hooks/useShareToken";
 import { useVaultPeggedToken } from "hooks/useVaultPeggedToken";
 import { TargetYieldForm } from "pages/earn/components/targetYieldForm";
 import { ErrorPage } from "pages/errorPage";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
-import { useParams } from "react-router";
 import { type Address, isAddressEqual } from "viem";
 
 const VaultDropdownItem = function ({
@@ -131,19 +129,8 @@ const FixedTermEarnDetailsContent = function ({
   );
 };
 
-export const FixedTermEarnDetails = function () {
-  const { address } = useParams<{ address: string }>();
-  const { canonicalValue: stakingVaultAddress, redirect } = useCanonicalRoute({
-    basePath: "earn/fixed-term",
-    value: address,
-    values: targetYieldVaultAddresses,
-  });
-
-  if (redirect) {
-    return redirect;
-  }
-
-  return (
-    <FixedTermEarnDetailsContent stakingVaultAddress={stakingVaultAddress} />
-  );
-};
+export const FixedTermEarnDetails = ({
+  stakingVaultAddress,
+}: {
+  stakingVaultAddress: Address;
+}) => <FixedTermEarnDetailsContent stakingVaultAddress={stakingVaultAddress} />;

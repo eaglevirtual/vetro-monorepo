@@ -1,8 +1,12 @@
+import { stakingVaultAddresses } from "@vetro-protocol/earn";
+import { marketIds } from "@vetro-protocol/morpho-blue-market";
+import { targetYieldVaultAddresses } from "@vetro-protocol/target-yield-earn/addresses";
 import { defaultPage, LanguageRouting } from "appRouting";
 import { AnalyticsTracker } from "components/analyticsTracker";
 import { AppLayout, MainContent } from "components/base/appLayout";
 import { AppViewport } from "components/base/appViewport";
 import { ErrorBoundary } from "components/base/errorBoundary";
+import { CanonicalRoute } from "components/canonicalRoute";
 import { GeoRestrictionRibbon } from "components/geoRestrictionRibbon";
 import { Header } from "components/header";
 import { ReloadOnNewVersion } from "components/reloadOnNewVersion";
@@ -101,23 +105,52 @@ function LanguageRoutes() {
             {featureFlags.fixedTermYield && (
               <Route
                 element={
-                  <Suspense>
-                    <FixedTermEarnDetails />
-                  </Suspense>
+                  <CanonicalRoute
+                    basePath="earn/fixed-term"
+                    values={targetYieldVaultAddresses}
+                  >
+                    {(stakingVaultAddress) => (
+                      <Suspense>
+                        <FixedTermEarnDetails
+                          stakingVaultAddress={stakingVaultAddress}
+                        />
+                      </Suspense>
+                    )}
+                  </CanonicalRoute>
                 }
                 path="earn/fixed-term/:address"
               />
             )}
             <Route
               element={
-                <Suspense>
-                  <VariableYieldEarnDetails />
-                </Suspense>
+                <CanonicalRoute
+                  basePath="earn/variable-yield"
+                  values={stakingVaultAddresses}
+                >
+                  {(stakingVaultAddress) => (
+                    <Suspense>
+                      <VariableYieldEarnDetails
+                        stakingVaultAddress={stakingVaultAddress}
+                      />
+                    </Suspense>
+                  )}
+                </CanonicalRoute>
               }
               path="earn/variable-yield/:address"
             />
             <Route element={<Borrow />} path="borrow" />
-            <Route element={<BorrowMarketDetails />} path="borrow/:marketId" />
+            <Route
+              element={
+                <CanonicalRoute
+                  basePath="borrow"
+                  param="marketId"
+                  values={marketIds}
+                >
+                  {(marketId) => <BorrowMarketDetails marketId={marketId} />}
+                </CanonicalRoute>
+              }
+              path="borrow/:marketId"
+            />
             <Route element={<Bridge />} path="bridge" />
             <Route element={<Liquidity />} path="liquidity" />
             <Route element={<Analytics />} path="analytics" />
@@ -150,11 +183,12 @@ function LanguageRoutes() {
 export const App = () => (
   <BrowserRouter>
     <NuqsAdapter>
-      {analyticsEnabled && <AnalyticsTracker />}
-      <ReloadOnNewVersion />
-      <AppViewport>
-        <LanguageRouting languageRoutes={<LanguageRoutes />} />
-      </AppViewport>
+      <AnalyticsTracker enabled={analyticsEnabled}>
+        <ReloadOnNewVersion />
+        <AppViewport>
+          <LanguageRouting languageRoutes={<LanguageRoutes />} />
+        </AppViewport>
+      </AnalyticsTracker>
     </NuqsAdapter>
   </BrowserRouter>
 );
