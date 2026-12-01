@@ -67,7 +67,7 @@ export function useDepositBlockingText(stakingVaultAddress: Address) {
       maxRequestDepositOptions({
         account,
         client,
-        isEntryWindowOpen: isWindowOpen,
+        isEntryWindowOpen: epochActions.data?.actions.canRequestDeposit,
         stakingVaultAddress,
       }),
     ],

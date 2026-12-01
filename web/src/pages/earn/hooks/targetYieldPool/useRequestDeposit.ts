@@ -71,7 +71,7 @@ export const useRequestDeposit = function ({
 
   const maxRequestDepositKey = maxRequestDepositQueryKey({
     account,
-    isEntryWindowOpen: epochActions?.epochPhase.isInEntryWindow,
+    isEntryWindowOpen: epochActions?.actions.canRequestDeposit,
     stakingVaultAddress,
   });
 
