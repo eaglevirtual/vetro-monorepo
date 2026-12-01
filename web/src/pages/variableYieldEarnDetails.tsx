@@ -41,7 +41,7 @@ const VaultDropdownItem = function ({
   );
 };
 
-const VariableYieldEarnDetailsContent = function ({
+export const VariableYieldEarnDetails = function ({
   stakingVaultAddress,
 }: {
   stakingVaultAddress: Address;
@@ -143,11 +143,3 @@ const VariableYieldEarnDetailsContent = function ({
     </div>
   );
 };
-
-export const VariableYieldEarnDetails = ({
-  stakingVaultAddress,
-}: {
-  stakingVaultAddress: Address;
-}) => (
-  <VariableYieldEarnDetailsContent stakingVaultAddress={stakingVaultAddress} />
-);

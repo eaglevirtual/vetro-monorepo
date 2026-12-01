@@ -73,30 +73,31 @@ const PageView = function ({ children }: { children: ReactNode }) {
  * - Outer: catches errors before translations load (Header, I18nInitializer) — ErrorPage renders without i18n
  * - Inner: catches page-level errors after translations are available — ErrorPage can use translated strings
  *
- * The inner PageViewScope is keyed by the language-independent path so
+ * The inner ErrorBoundary is keyed by the language-independent path so
  * changing languages preserves the current page state.
  */
 function LanguageRoutes() {
   const { pathname } = useLocation();
 
   return (
-    <ErrorBoundary
-      fallback={
-        <MainContent>
-          <ErrorPage />
-        </MainContent>
-      }
-    >
-      {isGeoRestricted() && <GeoRestrictionRibbon />}
-      <Header />
-      <I18nInitializer />
-      <PageViewScope key={normalizePath(pathname)}>
+    <PageViewScope>
+      <ErrorBoundary
+        fallback={
+          <MainContent>
+            <ErrorPage />
+          </MainContent>
+        }
+      >
+        {isGeoRestricted() && <GeoRestrictionRibbon />}
+        <Header />
+        <I18nInitializer />
         <ErrorBoundary
           fallback={
             <MainContent>
               <ErrorPage />
             </MainContent>
           }
+          key={normalizePath(pathname)}
         >
           <Routes>
             <Route element={<Navigate replace to={defaultPage} />} index />
@@ -253,11 +254,11 @@ function LanguageRoutes() {
             />
           </Routes>
         </ErrorBoundary>
-      </PageViewScope>
-      <Suspense>
-        <AppNotifications />
-      </Suspense>
-    </ErrorBoundary>
+        <Suspense>
+          <AppNotifications />
+        </Suspense>
+      </ErrorBoundary>
+    </PageViewScope>
   );
 }
 

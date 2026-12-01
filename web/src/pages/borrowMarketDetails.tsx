@@ -127,7 +127,7 @@ const BorrowMarketDetailsLoaded = function ({
   );
 };
 
-const BorrowMarketDetailsContent = function ({ marketId }: { marketId: Hash }) {
+export const BorrowMarketDetails = function ({ marketId }: { marketId: Hash }) {
   const marketQuery = useMarketData(marketId);
 
   return (
@@ -143,7 +143,3 @@ const BorrowMarketDetailsContent = function ({ marketId }: { marketId: Hash }) {
     />
   );
 };
-
-export const BorrowMarketDetails = ({ marketId }: { marketId: Hash }) => (
-  <BorrowMarketDetailsContent marketId={marketId} />
-);

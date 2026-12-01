@@ -36,7 +36,7 @@ const VaultDropdownItem = function ({
   );
 };
 
-const FixedTermEarnDetailsContent = function ({
+export const FixedTermEarnDetails = function ({
   stakingVaultAddress,
 }: {
   stakingVaultAddress: Address;
@@ -128,9 +128,3 @@ const FixedTermEarnDetailsContent = function ({
     </div>
   );
 };
-
-export const FixedTermEarnDetails = ({
-  stakingVaultAddress,
-}: {
-  stakingVaultAddress: Address;
-}) => <FixedTermEarnDetailsContent stakingVaultAddress={stakingVaultAddress} />;

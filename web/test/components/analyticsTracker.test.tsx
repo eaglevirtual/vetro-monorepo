@@ -81,8 +81,8 @@ const ScopedRedirectRoutes = function () {
   const { pathname } = useLocation();
 
   return (
-    <PageViewScope key={normalizePath(pathname)}>
-      <ErrorBoundary fallback={<ErrorPage />}>
+    <PageViewScope>
+      <ErrorBoundary fallback={<ErrorPage />} key={normalizePath(pathname)}>
         <Routes>
           <Route element={<Page />} path="/:lang/vevetro/claim" />
           <Route
@@ -195,6 +195,57 @@ it.each([true, false])(
     expect(getTrackedUrls(track)).toEqual(["/swap"]);
   },
 );
+
+it("does not double-count when a component outside the inner boundary crashes", async function () {
+  const track = vi.fn();
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  Reflect.set(window, "umami", { track });
+  const tree = (crash: boolean) => (
+    <MemoryRouter initialEntries={["/en/swap"]}>
+      <PageViewScope>
+        <ErrorBoundary fallback={<ErrorPage />}>
+          <CrashingPage crash={crash} />
+          <ErrorBoundary fallback={<ErrorPage />}>
+            <Page />
+          </ErrorBoundary>
+        </ErrorBoundary>
+      </PageViewScope>
+    </MemoryRouter>
+  );
+
+  const screen = await render(tree(false));
+  expect(getTrackedUrls(track)).toEqual(["/swap"]);
+  await screen.rerender(tree(true));
+  await expect.element(screen.getByText("Something went wrong")).toBeVisible();
+  expect(getTrackedUrls(track)).toEqual(["/swap"]);
+});
+
+it("starts new scoped visits without remounting persistent components", async function () {
+  const track = vi.fn();
+  const onMount = vi.fn();
+  Reflect.set(window, "umami", { track });
+  const PersistentComponent = function () {
+    useEffect(onMount, []);
+    return null;
+  };
+  const tree = (to?: string) => (
+    <MemoryRouter initialEntries={["/en/first"]}>
+      <NavigateTo to={to} />
+      <PageViewScope>
+        <PersistentComponent />
+        <Page />
+      </PageViewScope>
+    </MemoryRouter>
+  );
+
+  const screen = await render(tree());
+  await screen.rerender(tree("/es/first"));
+  expect(getTrackedUrls(track)).toEqual(["/first"]);
+  await screen.rerender(tree("/es/second"));
+  await screen.rerender(tree("/en/first"));
+  expect(getTrackedUrls(track)).toEqual(["/first", "/second", "/first"]);
+  expect(onMount).toHaveBeenCalledTimes(1);
+});
 
 it("tracks URL changes without remounting and ignores language switches", async function () {
   const track = vi.fn();
