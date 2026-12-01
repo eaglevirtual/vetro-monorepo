@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { expect, it, vi } from "vitest";
 
+import { getVenuePools } from "../../src/liquidity/index.ts";
 import { getLiveOpportunities } from "../../src/merkl.ts";
 import { readWarmedTask } from "../../src/warm-cache.ts";
 import {
@@ -13,6 +14,41 @@ vi.mock("../../src/merkl.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/merkl.ts")>()),
   getLiveOpportunities: vi.fn(),
 }));
+vi.mock("../../src/liquidity/index.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/liquidity/index.ts")>()),
+  getVenuePools: vi.fn(),
+}));
+
+it("rejects a cold venue when discovery found pools but every pool read failed", async function () {
+  const kv = createFakeKv();
+  vi.mocked(getVenuePools).mockResolvedValue({
+    discoveredPools: [
+      { address: "0x1111111111111111111111111111111111111111", chainId: 1 },
+    ],
+    pools: [],
+  });
+  const c = {
+    env: { CACHE_KV: kv.kv },
+    executionCtx: { waitUntil: vi.fn() },
+  } as unknown as Context<{ Bindings: Env }>;
+
+  await expect(
+    readWarmedTask({ c, item: "sushi", task: liquidityVenuePoolsTask }),
+  ).rejects.toThrow("No readable or cached DEX pools for sushi");
+  expect(kv.put).not.toHaveBeenCalled();
+});
+
+it("accepts an empty discovery on a cold venue", async function () {
+  const kv = createFakeKv();
+  vi.mocked(getVenuePools).mockResolvedValue({
+    discoveredPools: [],
+    pools: [],
+  });
+
+  await expect(
+    liquidityVenuePoolsTask.produce({ CACHE_KV: kv.kv } as Env, "sushi"),
+  ).resolves.toEqual([]);
+});
 
 it("recomputes Merkl rewards on the first request with only a legacy rewards cache", async function () {
   const address = "0x1111111111111111111111111111111111111111";

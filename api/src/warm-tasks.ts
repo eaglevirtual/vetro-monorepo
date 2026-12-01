@@ -121,7 +121,11 @@ export const liquidityVenuePoolsTask = keyedWarmTask({
         "json",
       ),
     ]);
-    return mergeVenuePools({ nowSeconds: now, previous, read });
+    const merged = mergeVenuePools({ nowSeconds: now, previous, read });
+    if (read.discoveredPools.length > 0 && merged.length === 0) {
+      throw new Error(`No readable or cached DEX pools for ${venue}`);
+    }
+    return merged;
   },
 });
 
@@ -132,7 +136,7 @@ export const liquidityCampaignGaugesTask = globalWarmTask({
 });
 
 export const liquidityMerklRewardsTask = globalWarmTask({
-  cron: "*/5 * * * *",
+  cron: "1-59/5 * * * *",
   key: liquidityMerklRewardsKey,
   async produce(env) {
     const now = nowSeconds();
@@ -165,7 +169,7 @@ export const liquidityMerklRewardsTask = globalWarmTask({
 });
 
 export const liquidityStrategiesTask = globalWarmTask({
-  cron: "*/5 * * * *",
+  cron: "1-59/5 * * * *",
   key: () => gaugedStrategiesKey,
   async produce(env) {
     const [pools, strategies] = await Promise.all([

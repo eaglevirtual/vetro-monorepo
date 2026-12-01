@@ -175,27 +175,21 @@ export async function getCurvePools({
       volume,
     ]),
   );
-  let prices: Record<string, string> = {};
-  if (pools.some((pool) => pool.coins.some((coin) => coin.usdPrice === null))) {
-    try {
-      prices = await getLiquidityUsdPrices({ client, portalApiUrl });
-    } catch (error) {
-      console.warn(
-        `Failed to get Curve liquidity USD prices: ${error.message}`,
-      );
-      return { discoveredPools, pools: [] };
-    }
-  }
+  let pricesPromise: Promise<Record<string, string>> | undefined;
   const results = await Promise.allSettled(
-    pools.map((pool) =>
-      Promise.resolve().then(() =>
-        buildPool({
-          pool,
-          prices,
-          volume: volumes.get(pool.address.toLowerCase()),
-        }),
-      ),
-    ),
+    pools.map(async function (pool) {
+      const prices = pool.coins.some((coin) => coin.usdPrice === null)
+        ? await (pricesPromise ??= getLiquidityUsdPrices({
+            client,
+            portalApiUrl,
+          }))
+        : {};
+      return buildPool({
+        pool,
+        prices,
+        volume: volumes.get(pool.address.toLowerCase()),
+      });
+    }),
   );
   results.forEach(function (result, index) {
     if (result.status === "rejected") {

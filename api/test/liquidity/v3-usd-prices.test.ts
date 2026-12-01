@@ -1,8 +1,11 @@
 import type { Address } from "viem";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { V3SubgraphPool } from "../../src/liquidity/v3-subgraph.ts";
-import { v3PoolUsdValues } from "../../src/liquidity/v3-usd-prices.ts";
+import {
+  getV3PoolUsdValues,
+  v3PoolUsdValues,
+} from "../../src/liquidity/v3-usd-prices.ts";
 
 const svetBtc: Address = "0x0cB9D84d4bcEc8d3D5B2d99a6F07f4605325987e";
 const svusd: Address = "0x476310E34D2810f7d79C43A74E4D79405bd7a925";
@@ -21,6 +24,41 @@ const buildSubgraphPool = ({
 });
 
 describe("liquidity/v3PoolUsdValues", function () {
+  it("does not read portal prices when the subgraph and pool ratio price both coins", async function () {
+    const getPortalPrices = vi.fn().mockRejectedValue(new Error("Portal down"));
+    const values = await getV3PoolUsdValues({
+      getPortalPrices,
+      subgraphPool: buildSubgraphPool({
+        subgraphPrices: [2, undefined],
+        volumeToken0: 400,
+      }),
+      token1PerToken0: 0.8,
+      tokens: [vusd, svusd],
+    });
+
+    expect(values).toEqual({
+      feesUsd24h: 0.4,
+      usdPrices: [2, 2.5],
+      volumeUsd24h: 800,
+    });
+    expect(getPortalPrices).not.toHaveBeenCalled();
+  });
+
+  it("rejects a pool that needs portal prices when the portal is unavailable", async function () {
+    const error = new Error("Portal down");
+    const getPortalPrices = vi.fn().mockRejectedValue(error);
+
+    await expect(
+      getV3PoolUsdValues({
+        getPortalPrices,
+        subgraphPool: buildSubgraphPool({}),
+        token1PerToken0: 1,
+        tokens: [vusd, svusd],
+      }),
+    ).rejects.toBe(error);
+    expect(getPortalPrices).toHaveBeenCalledOnce();
+  });
+
   it("takes each coin's subgraph price first and its portal price second", function () {
     const { usdPrices } = v3PoolUsdValues({
       portalPrices: { USDT: "1" },

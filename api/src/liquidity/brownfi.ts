@@ -182,26 +182,20 @@ export async function getBrownfiPools({
   }));
   const bundleUsdPrice = Number(data.bundles[0]?.maticPriceUSD);
   const nativeUsdPrice = bundleUsdPrice > 0 ? bundleUsdPrice : undefined;
-  const hasUnpricedToken = data.pools.some((pool) =>
-    [pool.token0, pool.token1].some(
-      (token) => derivedUsdPrice({ nativeUsdPrice, token }) === undefined,
-    ),
-  );
-  let prices: Record<string, string> = {};
-  if (hasUnpricedToken) {
-    try {
-      prices = await getLiquidityUsdPrices({ client, portalApiUrl });
-    } catch (error) {
-      console.warn(
-        `Failed to get BrownFi liquidity USD prices: ${error.message}`,
-      );
-      return { discoveredPools, pools: [] };
-    }
-  }
+  let pricesPromise: Promise<Record<string, string>> | undefined;
   const results = await Promise.allSettled(
-    data.pools.map((pool) =>
-      Promise.resolve().then(() => buildPool({ nativeUsdPrice, pool, prices })),
-    ),
+    data.pools.map(async function (pool) {
+      const needsPrices = [pool.token0, pool.token1].some(
+        (token) => derivedUsdPrice({ nativeUsdPrice, token }) === undefined,
+      );
+      const prices = needsPrices
+        ? await (pricesPromise ??= getLiquidityUsdPrices({
+            client,
+            portalApiUrl,
+          }))
+        : {};
+      return buildPool({ nativeUsdPrice, pool, prices });
+    }),
   );
   results.forEach(function (result, index) {
     if (result.status === "rejected") {

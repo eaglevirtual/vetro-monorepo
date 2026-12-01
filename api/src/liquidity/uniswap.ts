@@ -11,7 +11,7 @@ import { findV3Pools, type V3Pool } from "./v3-factory.ts";
 import { poolAbi } from "./v3-pool-state.ts";
 import { sqrtRatioX96ToPrice } from "./v3-position-math.ts";
 import { fetchV3SubgraphPools, type V3SubgraphPool } from "./v3-subgraph.ts";
-import { v3PoolUsdValues } from "./v3-usd-prices.ts";
+import { getV3PoolUsdValues } from "./v3-usd-prices.ts";
 
 const factoryAddress = "0x1F98431c8aD98523631AE4a59f267346ea31F984";
 const uniswapSubgraphId = "5zvR82QoaXYFyDEKLZ9t6v9adgnptxYpKpSbxtgVENFV";
@@ -52,13 +52,13 @@ const fetchPoolState = async function ({
 
 const buildPool = async function ({
   client,
+  getPortalPrices,
   pool,
-  portalPrices,
   subgraphPool,
 }: {
   client: Client;
+  getPortalPrices: () => Promise<Record<string, string>>;
   pool: V3Pool;
-  portalPrices: Record<string, string>;
   subgraphPool: V3SubgraphPool | undefined;
 }): Promise<DexPool> {
   if (!subgraphPool) {
@@ -67,8 +67,8 @@ const buildPool = async function ({
     );
   }
   const { amounts, token1PerToken0 } = await fetchPoolState({ client, pool });
-  const { feesUsd24h, usdPrices, volumeUsd24h } = v3PoolUsdValues({
-    portalPrices,
+  const { feesUsd24h, usdPrices, volumeUsd24h } = await getV3PoolUsdValues({
+    getPortalPrices,
     subgraphPool,
     token1PerToken0,
     tokens: [pool.token0, pool.token1],
@@ -113,38 +113,27 @@ export async function getUniswapPools({
     address: pool.address,
     chainId: mainnet.id,
   }));
-  const [pricesResult, subgraphResult] = await Promise.allSettled([
-    getLiquidityUsdPrices({ client, portalApiUrl }),
-    fetchV3SubgraphPools({
+  let subgraphPools: V3SubgraphPool[];
+  try {
+    subgraphPools = await fetchV3SubgraphPools({
       addresses: pools.map((pool) => pool.address),
       nowSeconds,
       subgraphApiKey,
       subgraphId: uniswapSubgraphId,
-    }),
-  ]);
-  if (pricesResult.status === "rejected") {
-    console.warn(
-      `Failed to get Uniswap liquidity USD prices: ${pricesResult.reason.message}`,
-    );
-  }
-  if (subgraphResult.status === "rejected") {
-    console.warn(
-      `Failed to get the Uniswap subgraph pools: ${subgraphResult.reason.message}`,
-    );
-  }
-  if (
-    pricesResult.status === "rejected" ||
-    subgraphResult.status === "rejected"
-  ) {
+    });
+  } catch (error) {
+    console.warn(`Failed to get the Uniswap subgraph pools: ${error.message}`);
     return { discoveredPools, pools: [] };
   }
+  let pricesPromise: Promise<Record<string, string>> | undefined;
   const results = await Promise.allSettled(
     pools.map((pool) =>
       buildPool({
         client,
+        getPortalPrices: () =>
+          (pricesPromise ??= getLiquidityUsdPrices({ client, portalApiUrl })),
         pool,
-        portalPrices: pricesResult.value,
-        subgraphPool: subgraphResult.value.find((subgraphPool) =>
+        subgraphPool: subgraphPools.find((subgraphPool) =>
           isAddressEqual(subgraphPool.id, pool.address),
         ),
       }),

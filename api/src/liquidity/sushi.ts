@@ -21,7 +21,7 @@ import { findV3Pools } from "./v3-factory.ts";
 import { fetchV3PoolState } from "./v3-pool-state.ts";
 import { computeBandAmounts, priceToTick } from "./v3-position-math.ts";
 import type { V3SubgraphPool } from "./v3-subgraph.ts";
-import { v3PoolUsdValues } from "./v3-usd-prices.ts";
+import { getV3PoolUsdValues } from "./v3-usd-prices.ts";
 
 const factoryAddress = "0xbACEB8eC6b9355Dfc0269C18bac9d6E2Bdc29C4F";
 
@@ -206,15 +206,15 @@ const splitOpeningSwap = function ({
 const getSushiPool = async function ({
   address,
   client,
+  getPortalPrices,
   nowSeconds,
-  portalPrices,
   subgraphApiKey,
   subgraphPool,
 }: {
   address: Address;
   client: Client;
+  getPortalPrices: () => Promise<Record<string, string>>;
   nowSeconds: number;
-  portalPrices: Record<string, string>;
   subgraphApiKey: string | undefined;
   subgraphPool: V3SubgraphPool | undefined;
 }) {
@@ -233,8 +233,8 @@ const getSushiPool = async function ({
     decimals: token.decimals,
   }));
 
-  const { feesUsd24h, usdPrices, volumeUsd24h } = v3PoolUsdValues({
-    portalPrices,
+  const { feesUsd24h, usdPrices, volumeUsd24h } = await getV3PoolUsdValues({
+    getPortalPrices,
     subgraphPool,
     token1PerToken0: data.token1Price,
     tokens: tokens.map((token) => token.address),
@@ -377,40 +377,29 @@ export async function getSushiPools({
     address,
     chainId: mainnet.id,
   }));
-  const [subgraphResult, pricesResult] = await Promise.allSettled([
-    fetchSushiSubgraphPools({
+  let subgraphPools: V3SubgraphPool[];
+  try {
+    subgraphPools = await fetchSushiSubgraphPools({
       addresses,
       nowSeconds,
       subgraphApiKey,
       subgraphId: sushiSubgraphId,
-    }),
-    getLiquidityUsdPrices({ client, portalApiUrl }),
-  ]);
-  if (subgraphResult.status === "rejected") {
-    console.warn(
-      `Failed to get the Sushi subgraph pools: ${subgraphResult.reason.message}`,
-    );
-  }
-  if (pricesResult.status === "rejected") {
-    console.warn(
-      `Failed to get Sushi liquidity USD prices: ${pricesResult.reason.message}`,
-    );
-  }
-  if (
-    subgraphResult.status === "rejected" ||
-    pricesResult.status === "rejected"
-  ) {
+    });
+  } catch (error) {
+    console.warn(`Failed to get the Sushi subgraph pools: ${error.message}`);
     return { discoveredPools, pools: [] };
   }
+  let pricesPromise: Promise<Record<string, string>> | undefined;
   const results = await Promise.allSettled(
     addresses.map((address) =>
       getSushiPool({
         address,
         client,
+        getPortalPrices: () =>
+          (pricesPromise ??= getLiquidityUsdPrices({ client, portalApiUrl })),
         nowSeconds,
-        portalPrices: pricesResult.value,
         subgraphApiKey,
-        subgraphPool: subgraphResult.value.find((subgraphPool) =>
+        subgraphPool: subgraphPools.find((subgraphPool) =>
           isAddressEqual(subgraphPool.id, address),
         ),
       }),

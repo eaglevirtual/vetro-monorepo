@@ -31,7 +31,7 @@ import {
   parseAcceptanceRequest,
   verifyAcceptanceSignature,
 } from "./hemi-earn-terms.ts";
-import { addIncentives } from "./liquidity/incentives.ts";
+import { addIncentives, getMerklRewards } from "./liquidity/incentives.ts";
 import { venues } from "./liquidity/index.ts";
 import { excludeLowTvlPools } from "./liquidity/low-tvl.ts";
 import { freshVenuePools } from "./liquidity/pool-cache.ts";
@@ -48,7 +48,11 @@ import { getShareValueHistory } from "./share-value-history.ts";
 import { getAcceptance, saveAcceptance } from "./terms-acceptance-store.ts";
 import { getTotalDepositsHistory } from "./total-deposits-history.ts";
 import { getTvlHistory } from "./tvl-history.ts";
-import { fulfilledValues, throwIfAllRejected } from "./utils/promises.ts";
+import {
+  fulfilledValues,
+  throwIfAllRejected,
+  withTimeout,
+} from "./utils/promises.ts";
 import { createOriginFn, parseOrigins } from "./validate-origin.ts";
 import * as variableStake from "./variable-stake.ts";
 import { getVaultComposition } from "./vault-composition.ts";
@@ -358,46 +362,49 @@ const includesLowTvl = (c: Context) => c.req.query("includeLowTvl") === "true";
 
 const includesRanges = (c: Context) => c.req.query("includeRanges") === "true";
 
-const requireFulfilled = function <T>(result: PromiseSettledResult<T>) {
-  if (result.status === "rejected") {
-    throw result.reason;
-  }
-  return result.value;
-};
-
 const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
-  const [venueResults, sourceResults] = await Promise.all([
-    Promise.allSettled(
-      venues.map((venue) =>
-        readWarmedTask({ c, item: venue, task: liquidityVenuePoolsTask }),
-      ),
+  const poolsPromise = Promise.allSettled(
+    venues.map((venue) =>
+      readWarmedTask({ c, item: venue, task: liquidityVenuePoolsTask }),
     ),
-    Promise.allSettled([
-      readWarmedTask({ c, task: liquidityCampaignGaugesTask }),
-      readWarmedTask({ c, task: liquidityMerklRewardsTask }),
-      readWarmedTask({ c, task: liquidityStrategiesTask }),
-    ]),
-  ]);
-  throwIfAllRejected(venueResults);
-  const [campaignGaugesResult, merklRewardsResult, strategiesResult] =
-    sourceResults;
+  ).then(function (results) {
+    throwIfAllRejected(results);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    return fulfilledValues(results).flatMap((cached) =>
+      freshVenuePools({ cached, nowSeconds }),
+    );
+  });
+  const [pools, [campaignGauges, merklRewards, strategies]] = await Promise.all(
+    [
+      poolsPromise,
+      Promise.all([
+        readWarmedTask({ c, task: liquidityCampaignGaugesTask }),
+        readWarmedTask({
+          c,
+          task: {
+            ...liquidityMerklRewardsTask,
+            async produce() {
+              const requestPools = await poolsPromise;
+              return withTimeout(
+                getMerklRewards({
+                  nowSeconds: Math.floor(Date.now() / 1000),
+                  pools: requestPools,
+                }),
+              );
+            },
+          },
+        }),
+        readWarmedTask({ c, task: liquidityStrategiesTask }),
+      ]),
+    ],
+  );
   const nowSeconds = Math.floor(Date.now() / 1000);
-  const campaignGauges = requireFulfilled(campaignGaugesResult);
-  const merklRewards = requireFulfilled(merklRewardsResult);
-  const strategies = requireFulfilled(strategiesResult);
   const sources = {
     campaignGauges,
     merklRewards,
     strategies,
   };
-  return fulfilledValues(venueResults)
-    .flatMap((cached) =>
-      freshVenuePools({
-        cached,
-        nowSeconds,
-      }),
-    )
-    .map((pool) => addIncentives({ nowSeconds, pool, sources }));
+  return pools.map((pool) => addIncentives({ nowSeconds, pool, sources }));
 };
 
 app.get(

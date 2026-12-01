@@ -115,3 +115,28 @@ export const v3PoolUsdValues = function ({
     usdPrices,
   };
 };
+
+export const getV3PoolUsdValues = async function ({
+  getPortalPrices,
+  subgraphPool,
+  token1PerToken0,
+  tokens,
+}: {
+  getPortalPrices: () => Promise<Record<string, string>>;
+  subgraphPool: V3SubgraphPool | undefined;
+  token1PerToken0: number;
+  tokens: Address[];
+}) {
+  const venuePrices = withPoolRatio({
+    prices: subgraphPool?.subgraphPrices ?? [],
+    token1PerToken0,
+  });
+  return v3PoolUsdValues({
+    portalPrices: venuePrices.some((price) => price === undefined)
+      ? await getPortalPrices()
+      : {},
+    subgraphPool,
+    token1PerToken0,
+    tokens,
+  });
+};

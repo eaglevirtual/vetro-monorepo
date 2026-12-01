@@ -35,6 +35,7 @@
     "crons": [
       "* * * * *", // every minute
       "*/5 * * * *", // every 5 minutes
+      "1-59/5 * * * *", // every 5 minutes, one minute after venue refreshes
     ],
   },
   "vars": {
