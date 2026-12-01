@@ -49,7 +49,7 @@
     "@vetro-protocol/gateway": "workspace:*",
     "@vetro-protocol/treasury": "workspace:*",
     "commander": "15.0.0",
-    "viem": "2.44.4",
+    "viem": "2.58.4",
     "viem-erc20": "2.2.1",
     "viem-erc4626": "1.2.0"
   },

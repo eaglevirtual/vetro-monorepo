@@ -38,7 +38,7 @@
     "@vetro-protocol/core": "workspace:*",
     "@vitest/coverage-v8": "5.0.5",
     "typescript": "5.9.3",
-    "viem": "2.44.4",
+    "viem": "2.58.4",
     "vitest": "5.0.5"
   },
   "peerDependencies": {
