@@ -12,7 +12,12 @@ export function usePageView(isReady = true) {
 
   useEffect(
     function trackPageView() {
-      if (isReady && trackedUrl.current !== url && !isReloadingForNewBuild()) {
+      if (
+        isReady &&
+        url !== "/" &&
+        trackedUrl.current !== url &&
+        !isReloadingForNewBuild()
+      ) {
         window.umami?.track((props) => ({ ...props, url }));
         trackedUrl.current = url;
       }

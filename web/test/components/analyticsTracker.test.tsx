@@ -124,6 +124,19 @@ it("tracks a page once per mount", async function () {
   expect(getTrackedUrls(track)).toEqual(["/swap"]);
 });
 
+it("does not track an error page at the language root", async function () {
+  const track = vi.fn();
+  Reflect.set(window, "umami", { track });
+
+  await render(
+    <MemoryRouter initialEntries={["/en"]}>
+      <ErrorPage />
+    </MemoryRouter>,
+  );
+
+  expect(track).not.toHaveBeenCalled();
+});
+
 it("tracks only the target of a redirect", async function () {
   const track = vi.fn();
   Reflect.set(window, "umami", { track });
