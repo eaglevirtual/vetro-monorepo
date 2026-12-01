@@ -11,13 +11,9 @@ const defaultTexts = {
   title: "Something went wrong",
 };
 
-export const ErrorPage = function ({
-  trackPageView = true,
-}: {
-  trackPageView?: boolean;
-}) {
+export const ErrorPage = function () {
   const { t } = useTranslation();
-  usePageView(trackPageView);
+  usePageView();
 
   return (
     <div className="my-auto flex size-full flex-col justify-center">

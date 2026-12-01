@@ -53,7 +53,7 @@ const VariableYieldEarnDetailsContent = function ({
     useShareToken(stakingVaultAddress);
 
   if (isPeggedTokenError || isShareTokenError) {
-    return <ErrorPage trackPageView={false} />;
+    return <ErrorPage />;
   }
 
   if (!peggedToken || !shareToken) {

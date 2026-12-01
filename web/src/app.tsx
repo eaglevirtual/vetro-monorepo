@@ -9,6 +9,7 @@ import { ErrorBoundary } from "components/base/errorBoundary";
 import { CanonicalRoute } from "components/canonicalRoute";
 import { GeoRestrictionRibbon } from "components/geoRestrictionRibbon";
 import { Header } from "components/header";
+import { PageViewScope } from "components/pageViewScope";
 import { ReloadOnNewVersion } from "components/reloadOnNewVersion";
 import { usePageView } from "hooks/usePageView";
 import { I18nInitializer } from "i18n/config";
@@ -72,7 +73,7 @@ const PageView = function ({ children }: { children: ReactNode }) {
  * - Outer: catches errors before translations load (Header, I18nInitializer) — ErrorPage renders without i18n
  * - Inner: catches page-level errors after translations are available — ErrorPage can use translated strings
  *
- * The inner ErrorBoundary is keyed by the language-independent path so
+ * The inner PageViewScope is keyed by the language-independent path so
  * changing languages preserves the current page state.
  */
 function LanguageRoutes() {
@@ -89,50 +90,70 @@ function LanguageRoutes() {
       {isGeoRestricted() && <GeoRestrictionRibbon />}
       <Header />
       <I18nInitializer />
-      <ErrorBoundary
-        fallback={
-          <MainContent>
-            <ErrorPage />
-          </MainContent>
-        }
-        key={normalizePath(pathname)}
-      >
-        <Routes>
-          <Route element={<Navigate replace to={defaultPage} />} index />
-          <Route
-            element={
-              <AppLayout>
-                <Outlet />
-              </AppLayout>
-            }
-          >
+      <PageViewScope key={normalizePath(pathname)}>
+        <ErrorBoundary
+          fallback={
+            <MainContent>
+              <ErrorPage />
+            </MainContent>
+          }
+        >
+          <Routes>
+            <Route element={<Navigate replace to={defaultPage} />} index />
             <Route
               element={
-                <PageView>
-                  <Swap />
-                </PageView>
+                <AppLayout>
+                  <Outlet />
+                </AppLayout>
               }
-              path="swap"
-            />
-            <Route
-              element={
-                <PageView>
-                  <Earn />
-                </PageView>
-              }
-              path="earn"
-            />
-            {featureFlags.fixedTermYield && (
+            >
+              <Route
+                element={
+                  <PageView>
+                    <Swap />
+                  </PageView>
+                }
+                path="swap"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Earn />
+                  </PageView>
+                }
+                path="earn"
+              />
+              {featureFlags.fixedTermYield && (
+                <Route
+                  element={
+                    <CanonicalRoute
+                      basePath="earn/fixed-term"
+                      values={targetYieldVaultAddresses}
+                    >
+                      {(stakingVaultAddress) => (
+                        <Suspense>
+                          <PageView>
+                            <FixedTermEarnDetails
+                              stakingVaultAddress={stakingVaultAddress}
+                            />
+                          </PageView>
+                        </Suspense>
+                      )}
+                    </CanonicalRoute>
+                  }
+                  path="earn/fixed-term/:address"
+                />
+              )}
               <Route
                 element={
                   <CanonicalRoute
-                    basePath="earn/fixed-term"
-                    values={targetYieldVaultAddresses}
+                    basePath="earn/variable-yield"
+                    values={stakingVaultAddresses}
                   >
                     {(stakingVaultAddress) => (
                       <Suspense>
                         <PageView>
-                          <FixedTermEarnDetails
+                          <VariableYieldEarnDetails
                             stakingVaultAddress={stakingVaultAddress}
                           />
                         </PageView>
@@ -140,118 +161,99 @@ function LanguageRoutes() {
                     )}
                   </CanonicalRoute>
                 }
-                path="earn/fixed-term/:address"
+                path="earn/variable-yield/:address"
               />
-            )}
-            <Route
-              element={
-                <CanonicalRoute
-                  basePath="earn/variable-yield"
-                  values={stakingVaultAddresses}
-                >
-                  {(stakingVaultAddress) => (
-                    <Suspense>
+              <Route
+                element={
+                  <PageView>
+                    <Borrow />
+                  </PageView>
+                }
+                path="borrow"
+              />
+              <Route
+                element={
+                  <CanonicalRoute
+                    basePath="borrow"
+                    param="marketId"
+                    values={marketIds}
+                  >
+                    {(marketId) => (
                       <PageView>
-                        <VariableYieldEarnDetails
-                          stakingVaultAddress={stakingVaultAddress}
-                        />
+                        <BorrowMarketDetails marketId={marketId} />
                       </PageView>
-                    </Suspense>
-                  )}
-                </CanonicalRoute>
-              }
-              path="earn/variable-yield/:address"
-            />
+                    )}
+                  </CanonicalRoute>
+                }
+                path="borrow/:marketId"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Bridge />
+                  </PageView>
+                }
+                path="bridge"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Liquidity />
+                  </PageView>
+                }
+                path="liquidity"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Analytics />
+                  </PageView>
+                }
+                path="analytics"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Faq />
+                  </PageView>
+                }
+                path="faq"
+              />
+              <Route
+                element={
+                  <PageView>
+                    <Contact />
+                  </PageView>
+                }
+                path="contact"
+              />
+              {featureFlags.veVetro && (
+                <>
+                  <Route element={<VeVetro />} path="vevetro" />
+                  <Route
+                    element={
+                      <PageView>
+                        <VeVetroClaim />
+                      </PageView>
+                    }
+                    path="vevetro/claim"
+                  />
+                </>
+              )}
+            </Route>
             <Route
               element={
-                <PageView>
-                  <Borrow />
-                </PageView>
+                <MainContent>
+                  <PageView>
+                    <NotFound />
+                  </PageView>
+                </MainContent>
               }
-              path="borrow"
+              path="*"
             />
-            <Route
-              element={
-                <CanonicalRoute
-                  basePath="borrow"
-                  param="marketId"
-                  values={marketIds}
-                >
-                  {(marketId) => (
-                    <PageView>
-                      <BorrowMarketDetails marketId={marketId} />
-                    </PageView>
-                  )}
-                </CanonicalRoute>
-              }
-              path="borrow/:marketId"
-            />
-            <Route
-              element={
-                <PageView>
-                  <Bridge />
-                </PageView>
-              }
-              path="bridge"
-            />
-            <Route
-              element={
-                <PageView>
-                  <Liquidity />
-                </PageView>
-              }
-              path="liquidity"
-            />
-            <Route
-              element={
-                <PageView>
-                  <Analytics />
-                </PageView>
-              }
-              path="analytics"
-            />
-            <Route
-              element={
-                <PageView>
-                  <Faq />
-                </PageView>
-              }
-              path="faq"
-            />
-            <Route
-              element={
-                <PageView>
-                  <Contact />
-                </PageView>
-              }
-              path="contact"
-            />
-            {featureFlags.veVetro && (
-              <>
-                <Route element={<VeVetro />} path="vevetro" />
-                <Route
-                  element={
-                    <PageView>
-                      <VeVetroClaim />
-                    </PageView>
-                  }
-                  path="vevetro/claim"
-                />
-              </>
-            )}
-          </Route>
-          <Route
-            element={
-              <MainContent>
-                <PageView>
-                  <NotFound />
-                </PageView>
-              </MainContent>
-            }
-            path="*"
-          />
-        </Routes>
-      </ErrorBoundary>
+          </Routes>
+        </ErrorBoundary>
+      </PageViewScope>
       <Suspense>
         <AppNotifications />
       </Suspense>

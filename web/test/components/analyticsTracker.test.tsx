@@ -1,4 +1,7 @@
+import { ErrorBoundary } from "components/base/errorBoundary";
+import { PageViewScope } from "components/pageViewScope";
 import { usePageView } from "hooks/usePageView";
+import { normalizePath } from "i18n/path";
 import { useEffect, useRef } from "react";
 import {
   MemoryRouter,
@@ -31,9 +34,17 @@ const Page = function ({ isReady = true }: { isReady?: boolean }) {
   return <p>Page</p>;
 };
 
-const PageWithError = function () {
+const PageWithError = function ({ hasError }: { hasError: boolean }) {
   usePageView();
-  return <ErrorPage trackPageView={false} />;
+  return hasError ? <ErrorPage /> : <p>Page</p>;
+};
+
+const CrashingPage = function ({ crash }: { crash: boolean }) {
+  usePageView();
+  if (crash) {
+    throw new Error("Page crashed");
+  }
+  return <p>Page</p>;
 };
 
 const DecisionPage = function ({ redirect }: { redirect: boolean }) {
@@ -64,6 +75,24 @@ const NavigateTo = function ({ to }: { to?: string }) {
 const CurrentPath = function () {
   const { pathname } = useLocation();
   return <output aria-label="Current path">{pathname}</output>;
+};
+
+const ScopedRedirectRoutes = function () {
+  const { pathname } = useLocation();
+
+  return (
+    <PageViewScope key={normalizePath(pathname)}>
+      <ErrorBoundary fallback={<ErrorPage />}>
+        <Routes>
+          <Route element={<Page />} path="/:lang/vevetro/claim" />
+          <Route
+            element={<Navigate replace to="/en/vevetro/claim" />}
+            path="/:lang/vevetro"
+          />
+        </Routes>
+      </ErrorBoundary>
+    </PageViewScope>
+  );
 };
 
 beforeEach(function () {
@@ -114,23 +143,81 @@ it("tracks only the target of a redirect", async function () {
   expect(getTrackedUrls(track)).toEqual(["/target"]);
 });
 
-it("tracks an error fallback and avoids double-counting an inline error", async function () {
+it("does not double-count an inline error after the page view", async function () {
   const track = vi.fn();
   Reflect.set(window, "umami", { track });
 
   const screen = await render(
     <MemoryRouter initialEntries={["/en/first"]}>
-      <ErrorPage />
+      <PageViewScope>
+        <PageWithError hasError={false} />
+      </PageViewScope>
     </MemoryRouter>,
   );
   expect(getTrackedUrls(track)).toEqual(["/first"]);
 
   await screen.rerender(
     <MemoryRouter initialEntries={["/en/first"]}>
-      <PageWithError />
+      <PageViewScope>
+        <PageWithError hasError />
+      </PageViewScope>
     </MemoryRouter>,
   );
-  expect(getTrackedUrls(track)).toEqual(["/first", "/first"]);
+  expect(getTrackedUrls(track)).toEqual(["/first"]);
+  await expect.element(screen.getByText("Something went wrong")).toBeVisible();
+});
+
+it.each([true, false])(
+  "counts exactly once when a page crashes (initial crash: %s)",
+  async function (initialCrash) {
+    const track = vi.fn();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    Reflect.set(window, "umami", { track });
+    const tree = (crash: boolean) => (
+      <MemoryRouter initialEntries={["/en/swap"]}>
+        <PageViewScope>
+          <ErrorBoundary fallback={<ErrorPage />}>
+            <CrashingPage crash={crash} />
+          </ErrorBoundary>
+        </PageViewScope>
+      </MemoryRouter>
+    );
+
+    const screen = await render(tree(initialCrash));
+    expect(getTrackedUrls(track)).toEqual(["/swap"]);
+    if (!initialCrash) {
+      await screen.rerender(tree(true));
+    }
+
+    await expect
+      .element(screen.getByText("Something went wrong"))
+      .toBeVisible();
+    expect(getTrackedUrls(track)).toEqual(["/swap"]);
+  },
+);
+
+it("tracks URL changes without remounting and ignores language switches", async function () {
+  const track = vi.fn();
+  Reflect.set(window, "umami", { track });
+  const tree = (to?: string) => (
+    <MemoryRouter initialEntries={["/en/first"]}>
+      <NavigateTo to={to} />
+      <CurrentPath />
+      <Page />
+    </MemoryRouter>
+  );
+
+  const screen = await render(tree());
+  expect(getTrackedUrls(track)).toEqual(["/first"]);
+  await screen.rerender(tree("/es/first"));
+  await expect
+    .element(screen.getByLabelText("Current path"))
+    .toHaveTextContent("/es/first");
+  expect(getTrackedUrls(track)).toEqual(["/first"]);
+  await screen.rerender(tree("/es/second"));
+  expect(getTrackedUrls(track)).toEqual(["/first", "/second"]);
+  await screen.rerender(tree("/en/first"));
+  expect(getTrackedUrls(track)).toEqual(["/first", "/second", "/first"]);
 });
 
 it.each([
@@ -274,13 +361,7 @@ it("tracks a return to the same page through a redirect", async function () {
   const tree = (to?: string) => (
     <MemoryRouter initialEntries={["/en/vevetro/claim"]}>
       <NavigateTo to={to} />
-      <Routes>
-        <Route element={<Page />} path="/:lang/vevetro/claim" />
-        <Route
-          element={<Navigate replace to="/en/vevetro/claim" />}
-          path="/:lang/vevetro"
-        />
-      </Routes>
+      <ScopedRedirectRoutes />
     </MemoryRouter>
   );
 

@@ -133,7 +133,7 @@ const BorrowMarketDetailsContent = function ({ marketId }: { marketId: Hash }) {
   return (
     <QueryResult
       data={(market) => <BorrowMarketDetailsLoaded market={market} />}
-      error={<ErrorPage trackPageView={false} />}
+      error={<ErrorPage />}
       loading={
         <div className="p-8">
           <Skeleton count={3} height={40} />

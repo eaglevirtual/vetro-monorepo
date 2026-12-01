@@ -1,20 +1,22 @@
+import { PageViewContext } from "components/pageViewScope";
 import { normalizePath } from "i18n/path";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useLocation } from "react-router";
 import { isReloadingForNewBuild } from "utils/reloadForNewBuild";
 
 export function usePageView(isReady = true) {
   const { pathname } = useLocation();
   const url = normalizePath(pathname);
-  const tracked = useRef(false);
+  const localTrackedUrl = useRef<string | undefined>(undefined);
+  const trackedUrl = useContext(PageViewContext) ?? localTrackedUrl;
 
   useEffect(
     function trackPageView() {
-      if (isReady && !tracked.current && !isReloadingForNewBuild()) {
+      if (isReady && trackedUrl.current !== url && !isReloadingForNewBuild()) {
         window.umami?.track((props) => ({ ...props, url }));
-        tracked.current = true;
+        trackedUrl.current = url;
       }
     },
-    [isReady, url],
+    [isReady, trackedUrl, url],
   );
 }
