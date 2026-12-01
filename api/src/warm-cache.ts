@@ -39,8 +39,9 @@ export const globalWarmTask = <Data>(task: GlobalWarmTask<Data>) => task;
 export const keyedWarmTask = <Item, Data>(task: KeyedWarmTask<Item, Data>) =>
   task;
 
-// Warmed values expire after 15 minutes: if the cron stalls (or `produce()` fails)
-const cacheTtl = 15 * 60;
+// Keep the last good value through an upstream outage of up to a day; entries
+// still expire if the cron stalls.
+const cacheTtl = 24 * 60 * 60;
 
 const containsNonFiniteNumber = function (value: unknown): boolean {
   if (typeof value === "number") {
