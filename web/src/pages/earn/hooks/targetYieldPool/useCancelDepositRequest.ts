@@ -102,7 +102,7 @@ export const useCancelDepositRequest = function ({
       queryClient.invalidateQueries({
         queryKey: maxRequestDepositQueryKey({
           account,
-          isEntryWindowOpen: epochActions?.actions.canRequestDeposit,
+          canRequestDeposit: epochActions?.actions.canRequestDeposit,
           stakingVaultAddress,
         }),
       });
