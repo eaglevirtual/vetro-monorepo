@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { LanguageRouting } from "../../src/appRouting";
 import {
   AnalyticsTracker,
   useDeferPageView,
@@ -73,6 +74,7 @@ afterEach(function () {
   window.history.replaceState(null, "", "/");
   Reflect.deleteProperty(window, "umami");
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("tracks plain navigation, including returning to a URL", async function () {
@@ -135,6 +137,134 @@ it("tracks only the target of a Navigate redirect", async function () {
 
   await vi.waitFor(function () {
     expect(getTrackedUrls(track)).toEqual(["/target"]);
+  });
+});
+
+it("tracks a return to the same page through a redirect", async function () {
+  const track = vi.fn();
+  Reflect.set(window, "umami", { track });
+  window.history.replaceState(null, "", "/en/vevetro/claim");
+
+  const screen = await render(
+    <BrowserRouter>
+      <AnalyticsTracker>
+        <Routes>
+          <Route
+            element={<Link to="/en/vevetro">Return to landing</Link>}
+            path="/:lang/vevetro/claim"
+          />
+          <Route
+            element={<Navigate replace to="/en/vevetro/claim" />}
+            path="/:lang/vevetro"
+          />
+        </Routes>
+      </AnalyticsTracker>
+    </BrowserRouter>,
+  );
+
+  await vi.waitFor(function () {
+    expect(getTrackedUrls(track)).toEqual(["/vevetro/claim"]);
+  });
+  await screen.getByRole("link", { name: "Return to landing" }).click();
+  await vi.waitFor(function () {
+    expect(getTrackedUrls(track)).toEqual(["/vevetro/claim", "/vevetro/claim"]);
+  });
+});
+
+it.each([
+  {
+    entry: "/borrow/0x0000000000000000000000000000000000000000",
+    expected: "/not-found",
+  },
+  {
+    entry: "/earn/variable-yield/0x00000000000000000000000000000000000000ab",
+    expected: "/earn/variable-yield/0x00000000000000000000000000000000000000AB",
+  },
+  { entry: "/swap", expected: "/swap" },
+])(
+  "tracks only the final page for an unprefixed entry $entry",
+  async function ({ entry, expected }) {
+    const track = vi.fn();
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    vi.stubGlobal("navigator", { languages: ["en-US"] });
+    Reflect.set(window, "umami", { track });
+    window.history.replaceState(null, "", entry);
+
+    await render(
+      <BrowserRouter>
+        <AnalyticsTracker>
+          <LanguageRouting
+            languageRoutes={
+              <Routes>
+                <Route
+                  element={
+                    <CanonicalRoute
+                      basePath="borrow"
+                      param="marketId"
+                      values={[]}
+                    >
+                      {() => <p>Borrow market</p>}
+                    </CanonicalRoute>
+                  }
+                  path="borrow/:marketId"
+                />
+                <Route
+                  element={
+                    <CanonicalRoute
+                      basePath="earn/variable-yield"
+                      values={["0x00000000000000000000000000000000000000AB"]}
+                    >
+                      {() => <p>Earn vault</p>}
+                    </CanonicalRoute>
+                  }
+                  path="earn/variable-yield/:address"
+                />
+                <Route element={<p>Not found</p>} path="not-found" />
+                <Route element={<p>Swap</p>} path="swap" />
+              </Routes>
+            }
+          />
+        </AnalyticsTracker>
+      </BrowserRouter>,
+    );
+
+    await vi.waitFor(function () {
+      expect(getTrackedUrls(track)).toEqual([expected]);
+    });
+  },
+);
+
+it("does not count a language switch as another page view", async function () {
+  const track = vi.fn();
+  Reflect.set(window, "umami", { track });
+  window.history.replaceState(null, "", "/en/first");
+
+  const screen = await render(
+    <BrowserRouter>
+      <AnalyticsTracker>
+        <Routes>
+          <Route
+            element={
+              <>
+                <Link to="/es/first">Switch language</Link>
+                <Link to="/es/second">Next page</Link>
+              </>
+            }
+            path="/:lang/first"
+          />
+          <Route element={<p>Second page</p>} path="/:lang/second" />
+        </Routes>
+      </AnalyticsTracker>
+    </BrowserRouter>,
+  );
+
+  await vi.waitFor(function () {
+    expect(getTrackedUrls(track)).toEqual(["/first"]);
+  });
+  await screen.getByRole("link", { name: "Switch language" }).click();
+  await screen.getByRole("link", { name: "Next page" }).click();
+  await vi.waitFor(function () {
+    expect(getTrackedUrls(track)).toEqual(["/first", "/second"]);
   });
 });
 

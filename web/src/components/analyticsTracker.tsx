@@ -51,6 +51,7 @@ export function AnalyticsTracker({
   const url = normalizePath(pathname);
   const [deferredIds, setDeferredIds] = useState<Set<string>>(() => new Set());
   const deferredIdsRef = useRef(deferredIds);
+  const previousUrlRef = useRef<string | undefined>(undefined);
   const trackedUrlRef = useRef<string | undefined>(undefined);
   const setDeferral = useCallback(function (id: string, isDeferred: boolean) {
     const currentIds = deferredIdsRef.current;
@@ -71,6 +72,11 @@ export function AnalyticsTracker({
 
   useEffect(
     function trackPageView() {
+      if (previousUrlRef.current !== url) {
+        previousUrlRef.current = url;
+        trackedUrlRef.current = undefined;
+      }
+
       if (
         enabled &&
         url !== "/" &&
@@ -82,7 +88,7 @@ export function AnalyticsTracker({
             enabled &&
             deferredIdsRef.current.size === 0 &&
             trackedUrlRef.current !== url &&
-            normalizePath(window.location.pathname) === url
+            window.location.pathname === pathname
           ) {
             if (window.umami) {
               window.umami.track((props) => ({ ...props, url }));
@@ -92,7 +98,7 @@ export function AnalyticsTracker({
         });
       }
     },
-    [deferredIds, enabled, url],
+    [deferredIds, enabled, pathname, url],
   );
 
   useAccountEffect({
