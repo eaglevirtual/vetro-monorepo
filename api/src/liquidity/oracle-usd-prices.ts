@@ -94,8 +94,5 @@ export const getLiquidityUsdPrices = ({
 }) =>
   withOracleUsdPrices({
     client,
-    prices: getUsdPrices(portalApiUrl).catch(function (error) {
-      console.warn(`Failed to get USD prices: ${error.message}`);
-      return {};
-    }),
+    prices: getUsdPrices(portalApiUrl),
   });

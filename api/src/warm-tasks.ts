@@ -13,9 +13,17 @@ import {
   gaugedStrategiesKey,
   getGaugedStrategies,
   getMerklRewards,
+  merklIdentifiersForPools,
+  type MerklReward,
   strategyMatchesPool,
 } from "./liquidity/incentives.ts";
 import { getVenuePools, venues } from "./liquidity/index.ts";
+import {
+  freshVenuePools,
+  mergeMerklRewards,
+  mergeVenuePools,
+  type CachedVenuePools,
+} from "./liquidity/pool-cache.ts";
 import {
   getCampaignGauges,
   strategyRewardsApr,
@@ -88,21 +96,33 @@ export const apyTask = keyedWarmTask({
 });
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+const liquidityVenuePoolsKey = (venue: (typeof venues)[number]) =>
+  `liquidity:pools:${venue}`;
+const liquidityMerklRewardsKey = () => "liquidity:merkl-rewards:v2";
 
 export const liquidityVenuePoolsTask = keyedWarmTask({
   cron: "*/5 * * * *",
   items: venues,
-  key: (venue) => `liquidity:pools:${venue}`,
-  produce: (env, venue) =>
-    withTimeout(
-      getVenuePools({
-        nowSeconds: nowSeconds(),
-        portalApiUrl: env.PORTAL_API_URL,
-        rpcUrl: env.CUSTOM_RPC_URL_MAINNET,
-        subgraphApiKey: env.SUBGRAPH_API_KEY,
-        venue,
-      }),
-    ),
+  key: liquidityVenuePoolsKey,
+  async produce(env, venue) {
+    const now = nowSeconds();
+    const [read, previous] = await Promise.all([
+      withTimeout(
+        getVenuePools({
+          nowSeconds: now,
+          portalApiUrl: env.PORTAL_API_URL,
+          rpcUrl: env.CUSTOM_RPC_URL_MAINNET,
+          subgraphApiKey: env.SUBGRAPH_API_KEY,
+          venue,
+        }),
+      ),
+      env.CACHE_KV.get<CachedVenuePools | DexPool[]>(
+        liquidityVenuePoolsKey(venue),
+        "json",
+      ),
+    ]);
+    return mergeVenuePools({ nowSeconds: now, previous, read });
+  },
 });
 
 export const liquidityCampaignGaugesTask = globalWarmTask({
@@ -113,18 +133,34 @@ export const liquidityCampaignGaugesTask = globalWarmTask({
 
 export const liquidityMerklRewardsTask = globalWarmTask({
   cron: "*/5 * * * *",
-  key: () => "liquidity:merkl-rewards",
+  key: liquidityMerklRewardsKey,
   async produce(env) {
-    const cached = await Promise.all(
-      venues.map((venue) =>
-        env.CACHE_KV.get<DexPool[]>(liquidityVenuePoolsTask.key(venue), "json"),
+    const now = nowSeconds();
+    const [cached, previous] = await Promise.all([
+      Promise.all(
+        venues.map((venue) =>
+          env.CACHE_KV.get<CachedVenuePools | DexPool[]>(
+            liquidityVenuePoolsKey(venue),
+            "json",
+          ),
+        ),
       ),
+      env.CACHE_KV.get<MerklReward[]>(liquidityMerklRewardsKey(), "json"),
+    ]);
+    const pools = cached.flatMap((venuePools) =>
+      freshVenuePools({ cached: venuePools, nowSeconds: now }),
     );
-    const pools = cached.filter((venuePools) => venuePools !== null).flat();
     if (pools.length === 0) {
       throw new Error("No cached DEX pools to read Merkl rewards for");
     }
-    return withTimeout(getMerklRewards({ nowSeconds: nowSeconds(), pools }));
+    const rewards = await withTimeout(
+      getMerklRewards({ nowSeconds: now, pools }),
+    );
+    return mergeMerklRewards({
+      previous,
+      queriedIdentifiers: merklIdentifiersForPools(pools),
+      rewards,
+    });
   },
 });
 
@@ -133,11 +169,18 @@ export const liquidityStrategiesTask = globalWarmTask({
   key: () => gaugedStrategiesKey,
   async produce(env) {
     const [pools, strategies] = await Promise.all([
-      env.CACHE_KV.get<DexPool[]>(liquidityVenuePoolsTask.key("curve"), "json"),
+      env.CACHE_KV.get<CachedVenuePools | DexPool[]>(
+        liquidityVenuePoolsKey("curve"),
+        "json",
+      ),
       withTimeout(getGaugedStrategies()),
     ]);
+    const curvePools = freshVenuePools({
+      cached: pools,
+      nowSeconds: nowSeconds(),
+    });
     for (const strategy of strategies) {
-      const matchesPool = pools?.some((pool) =>
+      const matchesPool = curvePools.some((pool) =>
         strategyMatchesPool({ pool, strategy }),
       );
       if (matchesPool) {

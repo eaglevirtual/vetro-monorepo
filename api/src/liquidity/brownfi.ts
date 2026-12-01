@@ -11,6 +11,7 @@ import { theGraphSubgraph } from "../env.ts";
 import { runQuery } from "../graphql.ts";
 
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
+import type { PoolIdentity } from "./pool-cache.ts";
 import { feeApr, lastFullDay, poolTvlUsd } from "./pool-metrics.ts";
 import { portalUsdPrice } from "./portal-usd-price.ts";
 import { trackedTokenAddresses } from "./tracked-tokens.ts";
@@ -156,7 +157,6 @@ export async function getBrownfiPools({
   portalApiUrl: string;
   subgraphApiKey: string | undefined;
 }) {
-  const liquidityUsdPrices = getLiquidityUsdPrices({ client, portalApiUrl });
   const data = await runQuery<{
     bundles: { maticPriceUSD: string }[];
     pools: BrownfiPool[];
@@ -176,6 +176,10 @@ export async function getBrownfiPools({
       `BrownFi subgraph returned ${maxPools} pools; expected fewer`,
     );
   }
+  const discoveredPools: PoolIdentity[] = data.pools.map((pool) => ({
+    address: checksumAddress(pool.id),
+    chainId: hemi.id,
+  }));
   const bundleUsdPrice = Number(data.bundles[0]?.maticPriceUSD);
   const nativeUsdPrice = bundleUsdPrice > 0 ? bundleUsdPrice : undefined;
   const hasUnpricedToken = data.pools.some((pool) =>
@@ -183,6 +187,33 @@ export async function getBrownfiPools({
       (token) => derivedUsdPrice({ nativeUsdPrice, token }) === undefined,
     ),
   );
-  const prices = hasUnpricedToken ? await liquidityUsdPrices : {};
-  return data.pools.map((pool) => buildPool({ nativeUsdPrice, pool, prices }));
+  let prices: Record<string, string> = {};
+  if (hasUnpricedToken) {
+    try {
+      prices = await getLiquidityUsdPrices({ client, portalApiUrl });
+    } catch (error) {
+      console.warn(
+        `Failed to get BrownFi liquidity USD prices: ${error.message}`,
+      );
+      return { discoveredPools, pools: [] };
+    }
+  }
+  const results = await Promise.allSettled(
+    data.pools.map((pool) =>
+      Promise.resolve().then(() => buildPool({ nativeUsdPrice, pool, prices })),
+    ),
+  );
+  results.forEach(function (result, index) {
+    if (result.status === "rejected") {
+      console.warn(
+        `Failed to get BrownFi pool ${data.pools[index].id}: ${result.reason}`,
+      );
+    }
+  });
+  return {
+    discoveredPools,
+    pools: results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    ),
+  };
 }

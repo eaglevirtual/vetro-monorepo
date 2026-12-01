@@ -11,10 +11,10 @@ import { mainnet } from "viem/chains";
 import { theGraphSubgraph } from "../env.ts";
 import { runQuery } from "../graphql.ts";
 import { paginateSubgraphQuery } from "../paginate-subgraph-query.ts";
-import { fulfilledValues } from "../utils/promises.ts";
 
 import { bandActivity } from "./band-activity.ts";
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
+import type { PoolIdentity } from "./pool-cache.ts";
 import { feeApr, lastFullDay, poolTvlUsd } from "./pool-metrics.ts";
 import { fetchSushiSubgraphPools } from "./sushi-subgraph.ts";
 import { findV3Pools } from "./v3-factory.ts";
@@ -227,20 +227,6 @@ const getSushiPool = async function ({
     poolRanges.find((pool) => isAddressEqual(pool.address, address))?.ranges ??
     [];
   const { since: sinceSeconds, until: untilSeconds } = lastFullDay(nowSeconds);
-  const poolSwapsPromise =
-    ranges.length > 0
-      ? fetchPoolSwaps({
-          poolAddress: address,
-          sinceSeconds,
-          subgraphApiKey,
-          untilSeconds,
-        }).catch(function (error) {
-          console.warn(
-            `Failed to get the 24h swaps of Sushi pool ${address}, so it has no range rows: ${error.message}`,
-          );
-          return undefined;
-        })
-      : undefined;
   const data = await fetchPoolData(address);
   const tokens = [data.token0, data.token1].map((token) => ({
     address: checksumAddress(token.address),
@@ -301,7 +287,7 @@ const getSushiPool = async function ({
     ),
     volumeShare: 1,
   });
-  if (!poolSwapsPromise) {
+  if (ranges.length === 0) {
     return [fullRange];
   }
 
@@ -322,18 +308,14 @@ const getSushiPool = async function ({
         ...decimals,
         price: Math.max(...ranges.map((range) => range.upperPrice)),
       }),
-    }).catch(function (error) {
-      console.warn(
-        `Failed to read the state of Sushi pool ${address}, so it has no range rows: ${error.message}`,
-      );
-      return undefined;
     }),
-    poolSwapsPromise,
+    fetchPoolSwaps({
+      poolAddress: address,
+      sinceSeconds,
+      subgraphApiKey,
+      untilSeconds,
+    }),
   ]);
-
-  if (!poolState || !poolSwaps) {
-    return [fullRange];
-  }
 
   const { opening, swaps } = splitOpeningSwap({
     currentTick: poolState.currentTick,
@@ -391,27 +373,44 @@ export async function getSushiPools({
           !discovered.some((pool) => isAddressEqual(pool.address, address)),
       ),
   ];
-  const [subgraphPools, portalPrices] = await Promise.all([
+  const discoveredPools: PoolIdentity[] = addresses.map((address) => ({
+    address,
+    chainId: mainnet.id,
+  }));
+  const [subgraphResult, pricesResult] = await Promise.allSettled([
     fetchSushiSubgraphPools({
       addresses,
       nowSeconds,
       subgraphApiKey,
       subgraphId: sushiSubgraphId,
-    }).catch(function (error) {
-      console.warn(`Failed to get the Sushi subgraph pools: ${error.message}`);
-      return [];
     }),
     getLiquidityUsdPrices({ client, portalApiUrl }),
   ]);
+  if (subgraphResult.status === "rejected") {
+    console.warn(
+      `Failed to get the Sushi subgraph pools: ${subgraphResult.reason.message}`,
+    );
+  }
+  if (pricesResult.status === "rejected") {
+    console.warn(
+      `Failed to get Sushi liquidity USD prices: ${pricesResult.reason.message}`,
+    );
+  }
+  if (
+    subgraphResult.status === "rejected" ||
+    pricesResult.status === "rejected"
+  ) {
+    return { discoveredPools, pools: [] };
+  }
   const results = await Promise.allSettled(
     addresses.map((address) =>
       getSushiPool({
         address,
         client,
         nowSeconds,
-        portalPrices,
+        portalPrices: pricesResult.value,
         subgraphApiKey,
-        subgraphPool: subgraphPools.find((subgraphPool) =>
+        subgraphPool: subgraphResult.value.find((subgraphPool) =>
           isAddressEqual(subgraphPool.id, address),
         ),
       }),
@@ -424,5 +423,10 @@ export async function getSushiPools({
       );
     }
   });
-  return fulfilledValues(results).flat();
+  return {
+    discoveredPools,
+    pools: results.flatMap((result) =>
+      result.status === "fulfilled" ? result.value : [],
+    ),
+  };
 }

@@ -4,13 +4,21 @@ import { mainnet } from "viem/chains";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getLatestPrice } from "../../src/chainlink.ts";
-import { withOracleUsdPrices } from "../../src/liquidity/oracle-usd-prices.ts";
+import {
+  getLiquidityUsdPrices,
+  withOracleUsdPrices,
+} from "../../src/liquidity/oracle-usd-prices.ts";
 import { portalUsdPrice } from "../../src/liquidity/portal-usd-price.ts";
+import { getUsdPrices } from "../../src/portal-prices.ts";
 
 vi.mock("@vetro-protocol/treasury/actions", () => ({
   getTokenConfig: vi.fn(),
 }));
 vi.mock("../../src/chainlink.ts", () => ({ getLatestPrice: vi.fn() }));
+vi.mock("../../src/portal-prices.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/portal-prices.ts")>()),
+  getUsdPrices: vi.fn(),
+}));
 
 const client = {} as Client;
 const hemiBtc: Address = "0x06ea695B91700071B161A434fED42D1DcbAD9f00";
@@ -57,6 +65,20 @@ describe("liquidity/withOracleUsdPrices", function () {
   beforeEach(function () {
     vi.mocked(getTokenConfig).mockReset();
     vi.mocked(getLatestPrice).mockReset();
+    vi.mocked(getUsdPrices).mockReset();
+  });
+
+  it("rejects a portal outage instead of returning partial oracle prices", async function () {
+    mockHemiBtcOracle(10n ** 18n);
+    const error = new Error("Portal unavailable");
+    vi.mocked(getUsdPrices).mockRejectedValue(error);
+
+    await expect(
+      getLiquidityUsdPrices({
+        client,
+        portalApiUrl: "https://portal.example",
+      }),
+    ).rejects.toBe(error);
   });
 
   it("prices a whitelisted token with no portal price from its oracle and the peg", async function () {

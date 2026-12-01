@@ -34,6 +34,7 @@ import {
 import { addIncentives } from "./liquidity/incentives.ts";
 import { venues } from "./liquidity/index.ts";
 import { excludeLowTvlPools } from "./liquidity/low-tvl.ts";
+import { freshVenuePools } from "./liquidity/pool-cache.ts";
 import { getNetRevenue } from "./net-revenue.ts";
 import {
   validateAddress,
@@ -47,11 +48,7 @@ import { getShareValueHistory } from "./share-value-history.ts";
 import { getAcceptance, saveAcceptance } from "./terms-acceptance-store.ts";
 import { getTotalDepositsHistory } from "./total-deposits-history.ts";
 import { getTvlHistory } from "./tvl-history.ts";
-import {
-  fulfilledValues,
-  throwIfAllRejected,
-  valueOrEmpty,
-} from "./utils/promises.ts";
+import { fulfilledValues, throwIfAllRejected } from "./utils/promises.ts";
 import { createOriginFn, parseOrigins } from "./validate-origin.ts";
 import * as variableStake from "./variable-stake.ts";
 import { getVaultComposition } from "./vault-composition.ts";
@@ -361,6 +358,13 @@ const includesLowTvl = (c: Context) => c.req.query("includeLowTvl") === "true";
 
 const includesRanges = (c: Context) => c.req.query("includeRanges") === "true";
 
+const requireFulfilled = function <T>(result: PromiseSettledResult<T>) {
+  if (result.status === "rejected") {
+    throw result.reason;
+  }
+  return result.value;
+};
+
 const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
   const [venueResults, sourceResults] = await Promise.all([
     Promise.allSettled(
@@ -375,15 +379,24 @@ const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
     ]),
   ]);
   throwIfAllRejected(venueResults);
-  const [campaignGauges, merklRewards, strategies] = sourceResults;
+  const [campaignGaugesResult, merklRewardsResult, strategiesResult] =
+    sourceResults;
   const nowSeconds = Math.floor(Date.now() / 1000);
+  const campaignGauges = requireFulfilled(campaignGaugesResult);
+  const merklRewards = requireFulfilled(merklRewardsResult);
+  const strategies = requireFulfilled(strategiesResult);
   const sources = {
-    campaignGauges: valueOrEmpty(campaignGauges),
-    merklRewards: valueOrEmpty(merklRewards),
-    strategies: valueOrEmpty(strategies),
+    campaignGauges,
+    merklRewards,
+    strategies,
   };
   return fulfilledValues(venueResults)
-    .flat()
+    .flatMap((cached) =>
+      freshVenuePools({
+        cached,
+        nowSeconds,
+      }),
+    )
     .map((pool) => addIncentives({ nowSeconds, pool, sources }));
 };
 

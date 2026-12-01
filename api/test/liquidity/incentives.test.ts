@@ -69,6 +69,7 @@ const merklReward = ({
   apr,
   campaignId: id,
   chainId: 1,
+  end: nowSeconds + 100,
   identifier: poolAddress,
   opportunityId: "opportunity",
   token: { address: usdc, chainId: 1 },
@@ -162,6 +163,29 @@ describe("liquidity/getMerklRewards", function () {
     await expect(
       getMerklRewards({ nowSeconds, pools: [curvePool] }),
     ).resolves.toHaveLength(1);
+  });
+
+  it("stores the campaign end timestamp with each reward", async function () {
+    vi.mocked(getLiveOpportunities).mockResolvedValue([
+      {
+        campaigns: [
+          {
+            apr: 3,
+            campaignId: campaignId("1"),
+            endTimestamp: nowSeconds + 100,
+            rewardToken: { address: usdc, chainId: 1 },
+            startTimestamp: nowSeconds - 100,
+          },
+        ],
+        chainId: 1,
+        id: "opportunity",
+        identifier: poolAddress,
+      },
+    ]);
+
+    await expect(
+      getMerklRewards({ nowSeconds, pools: [curvePool] }),
+    ).resolves.toMatchObject([{ end: nowSeconds + 100 }]);
   });
 
   it("rejects a missing APR on an active campaign", async function () {
@@ -307,5 +331,19 @@ describe("liquidity/addIncentives", function () {
       },
       tokens: [{ address: usdc, chainId: 1 }],
     });
+  });
+
+  it("does not add a cached Merkl reward after its campaign ends", function () {
+    const reward = {
+      ...merklReward({ apr: 3, id: campaignId("1") }),
+      end: nowSeconds,
+    };
+    const pool = addIncentives({
+      nowSeconds,
+      pool: curvePool,
+      sources: { ...noSources, merklRewards: [reward] },
+    });
+
+    expect(pool.rewards).toEqual(curvePool.rewards);
   });
 });

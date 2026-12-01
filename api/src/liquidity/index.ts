@@ -1,7 +1,8 @@
-import { createMainnetClient, type DexPool } from "@vetro-protocol/core";
+import { createMainnetClient } from "@vetro-protocol/core";
 
 import { getBrownfiPools } from "./brownfi.ts";
 import { getCurvePools } from "./curve.ts";
+import type { VenuePoolsRead } from "./pool-cache.ts";
 import { getSushiPools } from "./sushi.ts";
 import { getUniswapPools } from "./uniswap.ts";
 
@@ -36,7 +37,7 @@ const venuePools = {
       portalApiUrl,
       subgraphApiKey,
     }),
-} satisfies Record<string, (args: VenueArgs) => Promise<DexPool[]>>;
+} satisfies Record<string, (args: VenueArgs) => Promise<VenuePoolsRead>>;
 
 export const venues = Object.keys(venuePools) as (keyof typeof venuePools)[];
 

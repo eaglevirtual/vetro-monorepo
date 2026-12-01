@@ -41,10 +41,11 @@ describe("liquidity/getCurvePools", function () {
       .mockResolvedValueOnce({
         data: { pools: [{ address, latestDailyApyPcent: 3, volumeUSD: 10 }] },
       });
-    const pools = await getCurvePools({
+    const result = await getCurvePools({
       client: {} as Client,
       portalApiUrl: "https://portal.example",
     });
+    const pools = result.pools;
     expect(pools).toHaveLength(1);
     expect(pools[0]).toMatchObject({ apr: null, tvlUsd: null });
   });
@@ -85,11 +86,11 @@ describe("liquidity/getCurvePools", function () {
         },
       })
       .mockResolvedValueOnce({ data: { pools: [] } });
-    const pools = await getCurvePools({
+    const result = await getCurvePools({
       client: {} as Client,
       portalApiUrl: "https://portal.example",
     });
-    expect(pools[0].coins[1]).toEqual({
+    expect(result.pools[0].coins[1]).toEqual({
       address: usdc.address,
       amount: 0,
       usdPrice: 0.9998,

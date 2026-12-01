@@ -11,6 +11,7 @@ import {
 import { mainnet } from "viem/chains";
 
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
+import type { PoolIdentity } from "./pool-cache.ts";
 import { poolTvlUsd } from "./pool-metrics.ts";
 import { portalUsdPrice } from "./portal-usd-price.ts";
 import { isTrackedToken } from "./tracked-tokens.ts";
@@ -146,8 +147,7 @@ export async function getCurvePools({
   client: Client;
   portalApiUrl: string;
 }) {
-  const liquidityUsdPrices = getLiquidityUsdPrices({ client, portalApiUrl });
-  const [poolsResponse, volumesResponse] = await Promise.all([
+  const [poolsResult, volumesResult] = await Promise.allSettled([
     fetchJson(`${curveApiUrl}/getPools/all/ethereum`) as Promise<{
       data: { poolData: CurveApiPool[] };
     }>,
@@ -155,25 +155,59 @@ export async function getCurvePools({
       data: { pools: CurveVolume[] };
     }>,
   ]);
+  if (poolsResult.status === "rejected") {
+    throw poolsResult.reason;
+  }
+  const pools = poolsResult.value.data.poolData.filter((pool) =>
+    pool.coins.some((coin) => isTrackedToken(coin.address)),
+  );
+  const discoveredPools: PoolIdentity[] = pools.map((pool) => ({
+    address: checksumAddress(pool.address),
+    chainId: mainnet.id,
+  }));
+  if (volumesResult.status === "rejected") {
+    console.warn(`Failed to get Curve pool volumes: ${volumesResult.reason}`);
+    return { discoveredPools, pools: [] };
+  }
   const volumes = new Map(
-    volumesResponse.data.pools.map((volume) => [
+    volumesResult.value.data.pools.map((volume) => [
       volume.address.toLowerCase(),
       volume,
     ]),
   );
-  const pools = poolsResponse.data.poolData.filter((pool) =>
-    pool.coins.some((coin) => isTrackedToken(coin.address)),
+  let prices: Record<string, string> = {};
+  if (pools.some((pool) => pool.coins.some((coin) => coin.usdPrice === null))) {
+    try {
+      prices = await getLiquidityUsdPrices({ client, portalApiUrl });
+    } catch (error) {
+      console.warn(
+        `Failed to get Curve liquidity USD prices: ${error.message}`,
+      );
+      return { discoveredPools, pools: [] };
+    }
+  }
+  const results = await Promise.allSettled(
+    pools.map((pool) =>
+      Promise.resolve().then(() =>
+        buildPool({
+          pool,
+          prices,
+          volume: volumes.get(pool.address.toLowerCase()),
+        }),
+      ),
+    ),
   );
-  const prices = pools.some((pool) =>
-    pool.coins.some((coin) => coin.usdPrice === null),
-  )
-    ? await liquidityUsdPrices
-    : {};
-  return pools.map((pool) =>
-    buildPool({
-      pool,
-      prices,
-      volume: volumes.get(pool.address.toLowerCase()),
-    }),
-  );
+  results.forEach(function (result, index) {
+    if (result.status === "rejected") {
+      console.warn(
+        `Failed to get Curve pool ${pools[index].address}: ${result.reason}`,
+      );
+    }
+  });
+  return {
+    discoveredPools,
+    pools: results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    ),
+  };
 }

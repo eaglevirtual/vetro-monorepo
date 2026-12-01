@@ -4,9 +4,8 @@ import { readContract } from "viem/actions";
 import { mainnet } from "viem/chains";
 import { balanceOf, decimals } from "viem-erc20/actions";
 
-import { fulfilledValues } from "../utils/promises.ts";
-
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
+import type { PoolIdentity } from "./pool-cache.ts";
 import { feeApr, poolTvlUsd } from "./pool-metrics.ts";
 import { findV3Pools, type V3Pool } from "./v3-factory.ts";
 import { poolAbi } from "./v3-pool-state.ts";
@@ -109,26 +108,43 @@ export async function getUniswapPools({
   portalApiUrl: string;
   subgraphApiKey: string | undefined;
 }) {
-  const [pools, portalPrices] = await Promise.all([
-    findV3Pools({ client, factoryAddress }),
+  const pools = await findV3Pools({ client, factoryAddress });
+  const discoveredPools: PoolIdentity[] = pools.map((pool) => ({
+    address: pool.address,
+    chainId: mainnet.id,
+  }));
+  const [pricesResult, subgraphResult] = await Promise.allSettled([
     getLiquidityUsdPrices({ client, portalApiUrl }),
+    fetchV3SubgraphPools({
+      addresses: pools.map((pool) => pool.address),
+      nowSeconds,
+      subgraphApiKey,
+      subgraphId: uniswapSubgraphId,
+    }),
   ]);
-  const subgraphPools = await fetchV3SubgraphPools({
-    addresses: pools.map((pool) => pool.address),
-    nowSeconds,
-    subgraphApiKey,
-    subgraphId: uniswapSubgraphId,
-  }).catch(function (error) {
-    console.warn(`Failed to get the Uniswap subgraph pools: ${error.message}`);
-    return [];
-  });
+  if (pricesResult.status === "rejected") {
+    console.warn(
+      `Failed to get Uniswap liquidity USD prices: ${pricesResult.reason.message}`,
+    );
+  }
+  if (subgraphResult.status === "rejected") {
+    console.warn(
+      `Failed to get the Uniswap subgraph pools: ${subgraphResult.reason.message}`,
+    );
+  }
+  if (
+    pricesResult.status === "rejected" ||
+    subgraphResult.status === "rejected"
+  ) {
+    return { discoveredPools, pools: [] };
+  }
   const results = await Promise.allSettled(
     pools.map((pool) =>
       buildPool({
         client,
         pool,
-        portalPrices,
-        subgraphPool: subgraphPools.find((subgraphPool) =>
+        portalPrices: pricesResult.value,
+        subgraphPool: subgraphResult.value.find((subgraphPool) =>
           isAddressEqual(subgraphPool.id, pool.address),
         ),
       }),
@@ -141,5 +157,10 @@ export async function getUniswapPools({
       );
     }
   });
-  return fulfilledValues(results);
+  return {
+    discoveredPools,
+    pools: results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    ),
+  };
 }
