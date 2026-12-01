@@ -51,6 +51,7 @@ import { getTvlHistory } from "./tvl-history.ts";
 import {
   fulfilledValues,
   throwIfAllRejected,
+  valueOrEmpty,
   withTimeout,
 } from "./utils/promises.ts";
 import { createOriginFn, parseOrigins } from "./validate-origin.ts";
@@ -374,35 +375,42 @@ const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
       freshVenuePools({ cached, nowSeconds }),
     );
   });
-  const [pools, [campaignGauges, merklRewards, strategies]] = await Promise.all(
-    [
-      poolsPromise,
-      Promise.all([
-        readWarmedTask({ c, task: liquidityCampaignGaugesTask }),
-        readWarmedTask({
-          c,
-          task: {
-            ...liquidityMerklRewardsTask,
-            async produce() {
-              const requestPools = await poolsPromise;
-              return withTimeout(
-                getMerklRewards({
-                  nowSeconds: Math.floor(Date.now() / 1000),
-                  pools: requestPools,
-                }),
-              );
-            },
+  const [pools, sourceResults] = await Promise.all([
+    poolsPromise,
+    Promise.allSettled([
+      readWarmedTask({ c, task: liquidityCampaignGaugesTask }),
+      readWarmedTask({
+        c,
+        task: {
+          ...liquidityMerklRewardsTask,
+          async produce() {
+            const requestPools = await poolsPromise;
+            if (requestPools.length === 0) {
+              throw new Error("No DEX pools to read Merkl rewards for");
+            }
+            return withTimeout(
+              getMerklRewards({
+                nowSeconds: Math.floor(Date.now() / 1000),
+                pools: requestPools,
+              }),
+            );
           },
-        }),
-        readWarmedTask({ c, task: liquidityStrategiesTask }),
-      ]),
-    ],
-  );
+        },
+      }),
+      readWarmedTask({ c, task: liquidityStrategiesTask }),
+    ]),
+  ]);
+  sourceResults.forEach(function (result) {
+    if (result.status === "rejected") {
+      Sentry.captureException(result.reason);
+      c.header("Cache-Control", "no-store");
+    }
+  });
   const nowSeconds = Math.floor(Date.now() / 1000);
   const sources = {
-    campaignGauges,
-    merklRewards,
-    strategies,
+    campaignGauges: valueOrEmpty(sourceResults[0]),
+    merklRewards: valueOrEmpty(sourceResults[1]),
+    strategies: valueOrEmpty(sourceResults[2]),
   };
   return pools.map((pool) => addIncentives({ nowSeconds, pool, sources }));
 };

@@ -440,7 +440,7 @@ Returns the DEX pools that hold a VETRO token (a pegged token or its share token
 
 - A pool and its range rows are cached as one unit. If a pool read fails, its last good value is used for up to 24 hours; a pool is removed when discovery no longer finds it. A venue whose read fails without a cached value is omitted, and the endpoint returns `500` only when every venue read fails.
 - A venue whose discovered pools all fail to read and have no usable cached values is also omitted; an empty discovery is a successful refresh.
-- If an incentive source (Merkl, campaign gauges or strategies) has no cached value and its read fails, the endpoint returns `500` rather than pools missing that source's rewards.
+- If an incentive source (Merkl, campaign gauges or strategies) has no cached value and its read fails, the failure is reported and the response omits that source's rewards. The response is not edge-cached.
 - `apr` is the pool APR from trading fees, as a percentage number (e.g. `1.8` means 1.8%). It is `null` when `tvlUsd` is `null`, or when `volumeUsd24h` is `null`.
 - `coins` lists each coin of the pool, with its `amount` in the pool in token units (not in raw units) and its `usdPrice` (`null` when the coin has no USD price). On a range row, `amount` is the part of the pool's liquidity inside the range.
 - `tvlUsd` is `null` when a coin of the pool has no USD price, or when the Curve API gives no finite total.
