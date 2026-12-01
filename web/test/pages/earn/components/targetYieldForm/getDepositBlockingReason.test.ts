@@ -4,10 +4,6 @@ import { getDepositBlockingReason } from "../../../../../src/pages/earn/componen
 
 const depositState = {
   deposits: 400n,
-  entryWindow: { end: 2_000n, start: 1_000n },
-  isPaused: false,
-  isShutdown: false,
-  isTerminated: false,
   maxDeposits: 1_000n,
 };
 
