@@ -188,14 +188,18 @@ it.each([
     vi.stubGlobal("localStorage", { getItem: () => null });
     vi.stubGlobal("navigator", { languages: ["en-US"] });
     Reflect.set(window, "umami", { track });
-    window.history.replaceState(null, "", entry);
+    window.history.replaceState(null, "", "/en/start");
 
-    await render(
+    const screen = await render(
       <BrowserRouter>
         <AnalyticsTracker>
           <LanguageRouting
             languageRoutes={
               <Routes>
+                <Route
+                  element={<Link to={entry}>Open entry</Link>}
+                  path="start"
+                />
                 <Route
                   element={
                     <CanonicalRoute
@@ -229,7 +233,11 @@ it.each([
     );
 
     await vi.waitFor(function () {
-      expect(getTrackedUrls(track)).toEqual([expected]);
+      expect(getTrackedUrls(track)).toEqual(["/start"]);
+    });
+    await screen.getByRole("link", { name: "Open entry" }).click();
+    await vi.waitFor(function () {
+      expect(getTrackedUrls(track)).toEqual(["/start", expected]);
     });
   },
 );
