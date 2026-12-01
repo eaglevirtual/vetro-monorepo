@@ -10,6 +10,7 @@ import { CanonicalRoute } from "components/canonicalRoute";
 import { GeoRestrictionRibbon } from "components/geoRestrictionRibbon";
 import { Header } from "components/header";
 import { ReloadOnNewVersion } from "components/reloadOnNewVersion";
+import { usePageView } from "hooks/usePageView";
 import { I18nInitializer } from "i18n/config";
 import { normalizePath } from "i18n/path";
 import { NuqsAdapter } from "nuqs/adapters/react-router/v8";
@@ -26,7 +27,7 @@ import { NotFound } from "pages/notFound";
 import { Swap } from "pages/swap";
 import { VeVetro } from "pages/veVetro";
 import { VeVetroClaim } from "pages/veVetroClaim";
-import { Suspense } from "react";
+import { type ReactNode, Suspense } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -60,6 +61,11 @@ const VariableYieldEarnDetails = lazyWithReload(() =>
     default: m.VariableYieldEarnDetails,
   })),
 );
+
+const PageView = function ({ children }: { children: ReactNode }) {
+  usePageView();
+  return children;
+};
 
 /**
  * Two nested ErrorBoundaries handle errors at different stages:
@@ -100,8 +106,22 @@ function LanguageRoutes() {
               </AppLayout>
             }
           >
-            <Route element={<Swap />} path="swap" />
-            <Route element={<Earn />} path="earn" />
+            <Route
+              element={
+                <PageView>
+                  <Swap />
+                </PageView>
+              }
+              path="swap"
+            />
+            <Route
+              element={
+                <PageView>
+                  <Earn />
+                </PageView>
+              }
+              path="earn"
+            />
             {featureFlags.fixedTermYield && (
               <Route
                 element={
@@ -111,9 +131,11 @@ function LanguageRoutes() {
                   >
                     {(stakingVaultAddress) => (
                       <Suspense>
-                        <FixedTermEarnDetails
-                          stakingVaultAddress={stakingVaultAddress}
-                        />
+                        <PageView>
+                          <FixedTermEarnDetails
+                            stakingVaultAddress={stakingVaultAddress}
+                          />
+                        </PageView>
                       </Suspense>
                     )}
                   </CanonicalRoute>
@@ -129,16 +151,25 @@ function LanguageRoutes() {
                 >
                   {(stakingVaultAddress) => (
                     <Suspense>
-                      <VariableYieldEarnDetails
-                        stakingVaultAddress={stakingVaultAddress}
-                      />
+                      <PageView>
+                        <VariableYieldEarnDetails
+                          stakingVaultAddress={stakingVaultAddress}
+                        />
+                      </PageView>
                     </Suspense>
                   )}
                 </CanonicalRoute>
               }
               path="earn/variable-yield/:address"
             />
-            <Route element={<Borrow />} path="borrow" />
+            <Route
+              element={
+                <PageView>
+                  <Borrow />
+                </PageView>
+              }
+              path="borrow"
+            />
             <Route
               element={
                 <CanonicalRoute
@@ -146,27 +177,75 @@ function LanguageRoutes() {
                   param="marketId"
                   values={marketIds}
                 >
-                  {(marketId) => <BorrowMarketDetails marketId={marketId} />}
+                  {(marketId) => (
+                    <PageView>
+                      <BorrowMarketDetails marketId={marketId} />
+                    </PageView>
+                  )}
                 </CanonicalRoute>
               }
               path="borrow/:marketId"
             />
-            <Route element={<Bridge />} path="bridge" />
-            <Route element={<Liquidity />} path="liquidity" />
-            <Route element={<Analytics />} path="analytics" />
-            <Route element={<Faq />} path="faq" />
-            <Route element={<Contact />} path="contact" />
+            <Route
+              element={
+                <PageView>
+                  <Bridge />
+                </PageView>
+              }
+              path="bridge"
+            />
+            <Route
+              element={
+                <PageView>
+                  <Liquidity />
+                </PageView>
+              }
+              path="liquidity"
+            />
+            <Route
+              element={
+                <PageView>
+                  <Analytics />
+                </PageView>
+              }
+              path="analytics"
+            />
+            <Route
+              element={
+                <PageView>
+                  <Faq />
+                </PageView>
+              }
+              path="faq"
+            />
+            <Route
+              element={
+                <PageView>
+                  <Contact />
+                </PageView>
+              }
+              path="contact"
+            />
             {featureFlags.veVetro && (
               <>
                 <Route element={<VeVetro />} path="vevetro" />
-                <Route element={<VeVetroClaim />} path="vevetro/claim" />
+                <Route
+                  element={
+                    <PageView>
+                      <VeVetroClaim />
+                    </PageView>
+                  }
+                  path="vevetro/claim"
+                />
               </>
             )}
           </Route>
           <Route
             element={
               <MainContent>
-                <NotFound />
+                <PageView>
+                  <NotFound />
+                </PageView>
               </MainContent>
             }
             path="*"
@@ -183,12 +262,11 @@ function LanguageRoutes() {
 export const App = () => (
   <BrowserRouter>
     <NuqsAdapter>
-      <AnalyticsTracker enabled={analyticsEnabled}>
-        <ReloadOnNewVersion />
-        <AppViewport>
-          <LanguageRouting languageRoutes={<LanguageRoutes />} />
-        </AppViewport>
-      </AnalyticsTracker>
+      {analyticsEnabled && <AnalyticsTracker />}
+      <ReloadOnNewVersion />
+      <AppViewport>
+        <LanguageRouting languageRoutes={<LanguageRoutes />} />
+      </AppViewport>
     </NuqsAdapter>
   </BrowserRouter>
 );

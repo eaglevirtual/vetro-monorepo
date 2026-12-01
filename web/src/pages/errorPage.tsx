@@ -2,6 +2,7 @@ import { Button } from "components/base/button";
 import { StatusMessage } from "components/base/statusMessage";
 import { WarningCircleIcon } from "components/icons/warningCircleIcon";
 import { StripedDivider } from "components/stripedDivider";
+import { usePageView } from "hooks/usePageView";
 import { useTranslation } from "react-i18next";
 
 const defaultTexts = {
@@ -10,8 +11,13 @@ const defaultTexts = {
   title: "Something went wrong",
 };
 
-export const ErrorPage = function () {
+export const ErrorPage = function ({
+  trackPageView = true,
+}: {
+  trackPageView?: boolean;
+}) {
   const { t } = useTranslation();
+  usePageView(trackPageView);
 
   return (
     <div className="my-auto flex size-full flex-col justify-center">

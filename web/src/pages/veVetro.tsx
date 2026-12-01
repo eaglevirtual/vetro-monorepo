@@ -1,7 +1,7 @@
-import { useDeferPageView } from "components/analyticsTracker";
 import { PageTitle } from "components/base/pageTitle";
 import { Spinner } from "components/base/spinner";
 import { VeVetroPositionsTable } from "components/veVetro/veVetroPositionsTable";
+import { usePageView } from "hooks/usePageView";
 import { useVeVetroClaimBlocker } from "hooks/useVeVetroClaimBlocker";
 import { useVeVetroPositions } from "hooks/useVeVetroPositions";
 import { useTranslation } from "react-i18next";
@@ -49,7 +49,7 @@ function useLandingDecision() {
 export const VeVetro = function () {
   const decision = useLandingDecision();
   const { t } = useTranslation();
-  useDeferPageView(decision === "loading");
+  usePageView(decision === "list");
 
   if (decision === "claim") {
     return <Navigate replace to="claim" />;
