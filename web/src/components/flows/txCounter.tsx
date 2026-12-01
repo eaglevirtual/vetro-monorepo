@@ -13,7 +13,12 @@ export function TxCounter({ count, needsAttention, onClick }: Props) {
   const { t } = useTranslation();
   return (
     <Button
-      aria-label={t("common.transactions-in-progress", { count })}
+      aria-label={t(
+        needsAttention
+          ? "common.transactions-need-attention"
+          : "common.transactions-in-progress",
+        { count },
+      )}
       onClick={onClick}
       size="xSmall"
       variant="secondary"
