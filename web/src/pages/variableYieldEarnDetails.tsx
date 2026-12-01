@@ -11,14 +11,12 @@ import { ShareRatioCard } from "components/shareRatioCard";
 import { StripedDivider } from "components/stripedDivider";
 import { TokenLogo } from "components/tokenLogo";
 import { YieldCard } from "components/yieldCard";
-import { useCanonicalRoute } from "hooks/useCanonicalRoute";
 import { useShareToken } from "hooks/useShareToken";
 import { useVaultPeggedToken } from "hooks/useVaultPeggedToken";
 import { StakeForm } from "pages/earn/components/stakeForm";
 import { ErrorPage } from "pages/errorPage";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
-import { useParams } from "react-router";
 import { type Address, isAddressEqual } from "viem";
 
 const chartCardContainer =
@@ -43,7 +41,7 @@ const VaultDropdownItem = function ({
   );
 };
 
-const VariableYieldEarnDetailsContent = function ({
+export const VariableYieldEarnDetails = function ({
   stakingVaultAddress,
 }: {
   stakingVaultAddress: Address;
@@ -143,24 +141,5 @@ const VariableYieldEarnDetailsContent = function ({
         </div>
       </div>
     </div>
-  );
-};
-
-export const VariableYieldEarnDetails = function () {
-  const { address } = useParams<{ address: string }>();
-  const { canonicalValue: stakingVaultAddress, redirect } = useCanonicalRoute({
-    basePath: "earn/variable-yield",
-    value: address,
-    values: stakingVaultAddresses,
-  });
-
-  if (redirect) {
-    return redirect;
-  }
-
-  return (
-    <VariableYieldEarnDetailsContent
-      stakingVaultAddress={stakingVaultAddress}
-    />
   );
 };

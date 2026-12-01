@@ -2,6 +2,7 @@ import { Button } from "components/base/button";
 import { StatusMessage } from "components/base/statusMessage";
 import { WarningCircleIcon } from "components/icons/warningCircleIcon";
 import { StripedDivider } from "components/stripedDivider";
+import { usePageView } from "hooks/usePageView";
 import { useTranslation } from "react-i18next";
 
 const defaultTexts = {
@@ -12,6 +13,7 @@ const defaultTexts = {
 
 export const ErrorPage = function () {
   const { t } = useTranslation();
+  usePageView();
 
   return (
     <div className="my-auto flex size-full flex-col justify-center">

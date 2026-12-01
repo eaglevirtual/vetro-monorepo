@@ -15,12 +15,10 @@ import { type MarketData, useMarketData } from "hooks/borrow/useMarketData";
 import { useMarketsData } from "hooks/borrow/useMarketsData";
 import { usePositionInfo } from "hooks/borrow/usePositionInfo";
 import { useAmount } from "hooks/useAmount";
-import { useCanonicalRoute } from "hooks/useCanonicalRoute";
 import { ErrorPage } from "pages/errorPage";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Skeleton from "react-loading-skeleton";
-import { useParams } from "react-router";
 import { hasActivePosition } from "utils/borrowPosition";
 import type { Hash } from "viem";
 
@@ -129,7 +127,7 @@ const BorrowMarketDetailsLoaded = function ({
   );
 };
 
-const BorrowMarketDetailsContent = function ({ marketId }: { marketId: Hash }) {
+export const BorrowMarketDetails = function ({ marketId }: { marketId: Hash }) {
   const marketQuery = useMarketData(marketId);
 
   return (
@@ -144,19 +142,4 @@ const BorrowMarketDetailsContent = function ({ marketId }: { marketId: Hash }) {
       query={marketQuery}
     />
   );
-};
-
-export const BorrowMarketDetails = function () {
-  const { marketId } = useParams<{ marketId: string }>();
-  const { canonicalValue: canonicalMarketId, redirect } = useCanonicalRoute({
-    basePath: "borrow",
-    value: marketId,
-    values: marketIds,
-  });
-
-  if (redirect) {
-    return redirect;
-  }
-
-  return <BorrowMarketDetailsContent marketId={canonicalMarketId} />;
 };

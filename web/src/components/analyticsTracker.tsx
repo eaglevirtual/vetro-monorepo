@@ -1,23 +1,8 @@
 import * as Sentry from "@sentry/react";
-import { normalizePath } from "i18n/path";
-import { useCallback, useEffect } from "react";
-import { useLocation } from "react-router";
-import { isReloadingForNewBuild } from "utils/reloadForNewBuild";
+import { useCallback } from "react";
 import { type Connector, useAccountEffect } from "wagmi";
 
 export function AnalyticsTracker() {
-  const { pathname } = useLocation();
-  const url = normalizePath(pathname);
-
-  useEffect(
-    function trackPageView() {
-      if (url !== "/" && !isReloadingForNewBuild()) {
-        window.umami?.track((props) => ({ ...props, url }));
-      }
-    },
-    [url],
-  );
-
   useAccountEffect({
     onConnect: useCallback(function ({
       connector,

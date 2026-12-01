@@ -9,6 +9,7 @@ import {
 import { expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { CanonicalRoute } from "../../src/components/canonicalRoute";
 import { BorrowMarketDetails } from "../../src/pages/borrowMarketDetails";
 
 vi.mock("../../src/hooks/borrow/useMarketData", () => ({
@@ -40,7 +41,13 @@ const renderBorrowMarketDetails = async (initialEntry: string) =>
         <Route
           element={
             <>
-              <BorrowMarketDetails />
+              <CanonicalRoute
+                basePath="borrow"
+                param="marketId"
+                values={marketIds}
+              >
+                {(marketId) => <BorrowMarketDetails marketId={marketId} />}
+              </CanonicalRoute>
               <CurrentLocation />
             </>
           }
