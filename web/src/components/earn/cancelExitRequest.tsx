@@ -11,12 +11,10 @@ import {
   useCancelExitRequest,
 } from "pages/earn/hooks/targetYieldPool/useCancelExitRequest";
 import { useCancelExitRequestFees } from "pages/earn/hooks/targetYieldPool/useCancelExitRequestFees";
-import { useEpochActions } from "pages/earn/hooks/targetYieldPool/useEpochActions";
 import { useRedeemRequest } from "pages/earn/hooks/targetYieldPool/useRedeemRequest";
 import { Suspense, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { lazyWithReload } from "utils/lazyWithReload";
-import { combineQueryResults } from "utils/queries";
 import { formatAmount } from "utils/token";
 import type { Address } from "viem";
 
@@ -38,16 +36,9 @@ export const CancelExitRequest = function ({
   stakingVaultAddress,
 }: Props) {
   const { t } = useTranslation();
-  const redeemRequest = useRedeemRequest(stakingVaultAddress);
-  const epochActions = useEpochActions(stakingVaultAddress);
-  const { data } = redeemRequest;
+  const { data } = useRedeemRequest(stakingVaultAddress);
   const shares = data?.shares ?? 0n;
-  const canCancel =
-    combineQueryResults({
-      results: [redeemRequest, epochActions],
-      select: ([request, { actions }]) =>
-        request.canCancel && actions.canCancelRedeem,
-    }).data === true;
+  const canCancel = !!data?.canCancel;
   const [cancelStep, setCancelStep] = useState<TransactionStep>("idle");
   const [requestCloseDrawer, setRequestCloseDrawer] = useState(false);
   const [showToast, setShowToast] = useState(false);

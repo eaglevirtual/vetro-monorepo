@@ -23,11 +23,13 @@ export const redeemRequestQueryKey = ({
 ];
 
 const redeemRequestOptions = ({
+  canCancelRedeem,
   client,
   controller,
   isOpenToExit,
   stakingVaultAddress,
 }: {
+  canCancelRedeem: boolean;
   client: Client | undefined;
   controller: Address | undefined;
   isOpenToExit: boolean | null | undefined;
@@ -47,7 +49,13 @@ const redeemRequestOptions = ({
       isOpenToExit,
       stakingVaultAddress,
     }),
-    select: getRedeemRequestState,
+    select(data) {
+      const request = getRedeemRequestState(data);
+      return {
+        ...request,
+        canCancel: request.canCancel && canCancelRedeem,
+      };
+    },
   });
 
 export function useRedeemRequest(stakingVaultAddress: Address) {
@@ -58,6 +66,7 @@ export function useRedeemRequest(stakingVaultAddress: Address) {
 
   return useQuery(
     redeemRequestOptions({
+      canCancelRedeem: epochActions?.actions.canCancelRedeem ?? false,
       client,
       controller,
       isOpenToExit,

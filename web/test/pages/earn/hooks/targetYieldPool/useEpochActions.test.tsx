@@ -65,19 +65,40 @@ describe("useEpochActions", function () {
     expect(screen.container.textContent).toContain('"phase":"limbo"');
   });
 
-  it("discards cached gates when a read fails", async function () {
-    vi.setSystemTime((now + 10) * 1000);
-    vi.mocked(useDepositState).mockReturnValue({
-      ...readyState,
-      isError: true,
-    });
-    const screen = await render(<EpochActionsProbe />);
-    await expect
-      .element(screen.getByRole("status"))
-      .toHaveTextContent(
-        JSON.stringify({ isError: true, isLoading: false, isPending: false }),
+  it.each([
+    { entry: true, exit: false, seconds: 10 },
+    { entry: false, exit: true, seconds: 40 },
+  ])(
+    "keeps cached phase data but closes all gates when a read fails at $seconds seconds",
+    async function ({ entry, exit, seconds }) {
+      vi.setSystemTime((now + seconds) * 1000);
+      vi.mocked(useDepositState).mockReturnValue({
+        ...readyState,
+        isError: true,
+      });
+      const screen = await render(<EpochActionsProbe />);
+      await expect.element(screen.getByRole("status")).toHaveTextContent(
+        JSON.stringify({
+          data: {
+            actions: {
+              canCancelRedeem: false,
+              canRequestDeposit: false,
+              canRequestRedeem: false,
+            },
+            epochPhase: {
+              isAccruing: exit,
+              isInEntryWindow: entry,
+              isInExitWindow: exit,
+              phase: "active",
+            },
+          },
+          isError: true,
+          isLoading: false,
+          isPending: false,
+        }),
       );
-  });
+    },
+  );
 
   it("allows redemption before the first epoch only when terminated and not shut down", async function () {
     const state = {

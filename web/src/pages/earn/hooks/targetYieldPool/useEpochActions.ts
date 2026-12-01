@@ -29,7 +29,7 @@ export function useEpochActions(stakingVaultAddress: Address) {
   );
 
   const state = depositState.data;
-  if (state === undefined || depositState.isError || depositState.isPending) {
+  if (state === undefined) {
     return { ...depositState, data: undefined };
   }
 
@@ -37,7 +37,13 @@ export function useEpochActions(stakingVaultAddress: Address) {
   return {
     ...depositState,
     data: {
-      actions: getEpochActions({ ...state, epochPhase }),
+      actions: depositState.isError
+        ? {
+            canCancelRedeem: false,
+            canRequestDeposit: false,
+            canRequestRedeem: false,
+          }
+        : getEpochActions({ ...state, epochPhase }),
       epochPhase,
     },
   };
