@@ -5,7 +5,7 @@ import type { Address, Client } from "viem";
 import { useAccount } from "wagmi";
 
 import { getDepositRequestState } from "./getDepositRequestState";
-import { useIsEntryWindowOpen } from "./useIsEntryWindowOpen";
+import { useEpochActions } from "./useEpochActions";
 
 export const depositRequestQueryKey = ({
   controller,
@@ -52,7 +52,8 @@ export const depositRequestOptions = ({
 export function useDepositRequest(stakingVaultAddress: Address) {
   const { address: controller } = useAccount();
   const client = useEthereumClient();
-  const isEntryWindowOpen = useIsEntryWindowOpen(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isEntryWindowOpen = epochActions?.epochPhase.isInEntryWindow;
 
   return useQuery(
     depositRequestOptions({

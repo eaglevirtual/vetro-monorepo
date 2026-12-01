@@ -1,15 +1,15 @@
 export function getExitBlockingReason({
+  canRequestRedeem,
   claimableShares,
-  isOpenToExit,
   maxRequestRedeem,
   shareBalance,
 }: {
+  canRequestRedeem: boolean;
   claimableShares: bigint;
-  isOpenToExit: boolean | null;
   maxRequestRedeem: bigint;
   shareBalance: bigint;
 }) {
-  if (!isOpenToExit) {
+  if (!canRequestRedeem) {
     return "exit-window-closed";
   }
   if (shareBalance === 0n && claimableShares === 0n) {

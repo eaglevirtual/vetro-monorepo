@@ -11,7 +11,7 @@ import { stakedUsdQueryKey } from "hooks/useStakedUsd";
 import type { Address, TransactionReceipt } from "viem";
 import { useAccount } from "wagmi";
 
-import { useIsOpenToExit } from "./useIsOpenToExit";
+import { useEpochActions } from "./useEpochActions";
 import { maxRequestRedeemQueryKey } from "./useMaxRequestRedeem";
 import { redeemRequestQueryKey } from "./useRedeemRequest";
 
@@ -41,7 +41,8 @@ export const useCancelExitRequest = function ({
   const updateNativeBalanceAfterReceipt =
     useUpdateNativeBalanceAfterReceipt(chainId);
 
-  const { data: isOpenToExit } = useIsOpenToExit(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isOpenToExit = epochActions?.actions.canRequestRedeem;
 
   const redeemRequestKey = redeemRequestQueryKey({
     controller: account,

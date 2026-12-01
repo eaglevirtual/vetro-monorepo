@@ -13,7 +13,7 @@ import type { Address, TransactionReceipt } from "viem";
 import { useAccount } from "wagmi";
 
 import { depositRequestQueryKey } from "./useDepositRequest";
-import { useIsEntryWindowOpen } from "./useIsEntryWindowOpen";
+import { useEpochActions } from "./useEpochActions";
 import { maxRequestRedeemQueryKey } from "./useMaxRequestRedeem";
 import { redeemRequestQueryKey } from "./useRedeemRequest";
 
@@ -42,7 +42,8 @@ export const useRequestExit = function ({
     peggedToken.chainId,
   );
 
-  const isEntryWindowOpen = useIsEntryWindowOpen(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isEntryWindowOpen = epochActions?.epochPhase.isInEntryWindow;
 
   const depositRequestKey = depositRequestQueryKey({
     controller: account,
@@ -52,7 +53,7 @@ export const useRequestExit = function ({
 
   const maxRequestRedeemKey = maxRequestRedeemQueryKey({
     account,
-    isOpenToExit: true,
+    isOpenToExit: epochActions?.actions.canRequestRedeem,
     stakingVaultAddress,
   });
 
@@ -60,7 +61,7 @@ export const useRequestExit = function ({
 
   const redeemRequestKey = redeemRequestQueryKey({
     controller: account,
-    isOpenToExit: true,
+    isOpenToExit: epochActions?.actions.canRequestRedeem,
     stakingVaultAddress,
   });
 

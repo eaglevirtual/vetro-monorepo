@@ -1,6 +1,6 @@
-import { type UseQueryResult, useQueries } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { useEthereumClient } from "hooks/useEthereumClient";
-import { combineQueryResults } from "utils/queries";
+import { type QueryState, combineQueryResults } from "utils/queries";
 import type { Address } from "viem";
 
 import { combineWithEpochId } from "./combineWithEpochId";
@@ -10,34 +10,38 @@ import { isPausedOptions } from "./useIsPaused";
 import { isShutdownOptions } from "./useIsShutdown";
 import { isTerminatedOptions } from "./useIsTerminated";
 
-const combineDepositState = ([
+export const combineDepositState = ([
   epochId,
   epoch,
   isPaused,
   isShutdown,
   isTerminated,
 ]: [
-  UseQueryResult<bigint>,
-  UseQueryResult<Epoch>,
-  UseQueryResult<boolean>,
-  UseQueryResult<boolean>,
-  UseQueryResult<boolean>,
+  QueryState<bigint>,
+  QueryState<Epoch>,
+  QueryState<boolean>,
+  QueryState<boolean>,
+  QueryState<boolean>,
 ]) =>
-  combineWithEpochId({
-    epochId,
-    query: combineQueryResults({
-      results: [epoch, isPaused, isShutdown, isTerminated],
-      select: ([
-        epochData,
-        isPausedData,
-        isShutdownData,
-        isTerminatedData,
-      ]) => ({
-        ...epochData,
-        isPaused: isPausedData,
-        isShutdown: isShutdownData,
-        isTerminated: isTerminatedData,
-      }),
+  combineQueryResults({
+    results: [
+      epochId,
+      combineWithEpochId({ epochId, query: epoch }),
+      isPaused,
+      isShutdown,
+      isTerminated,
+    ],
+    select: ([
+      ,
+      epochData,
+      isPausedData,
+      isShutdownData,
+      isTerminatedData,
+    ]) => ({
+      epoch: epochData,
+      isPaused: isPausedData,
+      isShutdown: isShutdownData,
+      isTerminated: isTerminatedData,
     }),
   });
 

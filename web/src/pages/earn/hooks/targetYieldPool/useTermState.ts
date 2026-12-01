@@ -1,13 +1,11 @@
-import { useNowTickingPast } from "hooks/useNowTickingPast";
-import { isOpenToDeposits } from "pages/earn/components/fixedTermEarn/isOpenToDeposits";
 import { useTranslation } from "react-i18next";
-import { unixNowTimestamp } from "utils/date";
 import { type QueryState, combineQueryResults } from "utils/queries";
 import type { Address } from "viem";
 import { useAccount } from "wagmi";
 
 import { useCanEntry } from "./useCanEntry";
 import { useDepositState } from "./useDepositState";
+import { useEpochActions } from "./useEpochActions";
 
 const noGateCheck: QueryState<boolean> = {
   data: true,
@@ -21,22 +19,19 @@ export function useTermState(stakingVaultAddress: Address) {
   const { t } = useTranslation();
   const depositState = useDepositState(stakingVaultAddress);
   const canEntryQuery = useCanEntry(stakingVaultAddress);
-  const { data } = depositState;
-
-  useNowTickingPast(
-    data ? [data.entryWindow.start, data.entryWindow.end] : undefined,
-    (timestamp) => Number(timestamp),
-  );
+  const epochActions = useEpochActions(stakingVaultAddress);
 
   return combineQueryResults({
-    results: [depositState, account ? canEntryQuery : noGateCheck],
-    select: ([depositStateData, canEntry]) =>
+    results: [
+      depositState,
+      account ? canEntryQuery : noGateCheck,
+      epochActions,
+    ],
+    select: ([{ epoch }, canEntry, { actions }]) =>
       canEntry &&
-      depositStateData !== null &&
-      isOpenToDeposits({
-        ...depositStateData,
-        now: BigInt(unixNowTimestamp()),
-      })
+      epoch !== null &&
+      actions.canRequestDeposit &&
+      epoch.deposits < epoch.maxDeposits
         ? t("pages.earn.fixed-term.open-to-deposits")
         : t("pages.earn.fixed-term.deposits-closed"),
   });

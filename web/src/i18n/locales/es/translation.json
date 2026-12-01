@@ -437,7 +437,6 @@
         "exit-review": "Resumen de la salida",
         "exit-state-error": "No se pudieron cargar los datos de la salida",
         "exit-window-closed": "Ventana de salida cerrada",
-        "exit-window-error": "No se pudo cargar la ventana de salida",
         "fixed-until": "Fija hasta el {{date}}",
         "header-title": "Objetivo de rendimiento fijo",
         "locked-note": "Sus {{symbol}} están bloqueados hasta el {{date}}.\nNo hay salida anticipada.",

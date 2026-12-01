@@ -1,28 +1,22 @@
-import { isEntryWindowOpen } from "pages/earn/components/fixedTermEarn/isOpenToDeposits";
-
-type DepositState = Omit<Parameters<typeof isEntryWindowOpen>[0], "now"> & {
+type DepositState = {
   deposits: bigint;
   maxDeposits: bigint;
 };
 
 export function getDepositBlockingReason({
   canEntry,
+  canRequestDeposit,
   depositState,
   hasPendingRequest,
   maxRequestDeposit,
-  now,
 }: {
   canEntry: boolean;
+  canRequestDeposit: boolean;
   depositState: DepositState | null;
   hasPendingRequest: boolean;
   maxRequestDeposit: bigint;
-  now: bigint;
 }) {
-  if (
-    depositState === null ||
-    !isEntryWindowOpen({ ...depositState, now }) ||
-    !canEntry
-  ) {
+  if (depositState === null || !canRequestDeposit || !canEntry) {
     return "deposits-closed";
   }
   if (depositState.deposits >= depositState.maxDeposits) {
