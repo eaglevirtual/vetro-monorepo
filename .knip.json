@@ -5,6 +5,9 @@
     "api": {
       "ignoreDependencies": ["@sentry/cli"]
     },
+    "packages/tx-flow": {
+      "ignoreDependencies": ["events"]
+    },
     "subgraphs/*": {
       "entry": ["src/mappings/*.ts"]
     },

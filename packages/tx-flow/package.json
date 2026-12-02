@@ -1,0 +1,71 @@
+{
+  "name": "@vetro-protocol/tx-flow",
+  "version": "1.0.0",
+  "description": "Run multi-step wallet transaction flows with viem.",
+  "license": "MIT",
+  "files": [
+    "LICENSE",
+    "README.md",
+    "_esm",
+    "_types",
+    "src"
+  ],
+  "repository": {
+    "directory": "packages/tx-flow",
+    "type": "git",
+    "url": "git+https://github.com/vetro-protocol/vetro-monorepo.git"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "postbuild": "pnpm bundle && pnpm build:types",
+    "build:types": "tsc -p tsconfig.build.json --declarationDir ./_types --emitDeclarationOnly --declaration --declarationMap",
+    "bundle": "node ../../scripts/bundle-package.js",
+    "clean": "rm -rf ./_esm ./_types",
+    "prepack": "cp ../../LICENSE LICENSE",
+    "prepublishOnly": "pnpm clean && pnpm build",
+    "test": "tsc -p test/tsconfig.json && vitest run --project unit",
+    "test:coverage": "vitest run --project unit --coverage",
+    "test:e2e": "vitest run --project e2e"
+  },
+  "dependencies": {
+    "events": "3.3.0"
+  },
+  "devDependencies": {
+    "@hemilabs/anvil-fork-setup": "2.0.0",
+    "@tsconfig/node24": "24.0.4",
+    "@types/node": "24.1.0",
+    "@vitest/coverage-v8": "5.0.5",
+    "typescript": "5.9.3",
+    "viem": "2.58.4",
+    "vitest": "5.0.5"
+  },
+  "peerDependencies": {
+    "viem": "^2.58.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "private": true,
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "default": "./_esm/index.js",
+        "types": "./_types/index.d.ts"
+      },
+      "./package.json": "./package.json"
+    },
+    "main": "./_esm/index.js",
+    "provenance": true,
+    "types": "./_types/index.d.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false
+}
