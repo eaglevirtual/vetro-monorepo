@@ -49,6 +49,8 @@
     "search": "Buscar",
     "search-token-placeholder": "Buscar por nombre o símbolo",
     "select-token": "Seleccionar un token",
+    "transactions-in-progress": "Transacciones en curso: {{count}}",
+    "transactions-need-attention": "Transacciones que requieren atención: {{count}}",
     "try-different-search": "Intente con un término de búsqueda diferente",
     "wallet-disclaimer": "Al conectar una billetera, usted acepta los <terms>Términos de uso</terms> de Vetro y consiente su <privacy>Política de privacidad</privacy>."
   },
