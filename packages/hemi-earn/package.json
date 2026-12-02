@@ -1,6 +1,6 @@
 {
   "name": "@vetro-protocol/hemi-earn",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Vetro Protocol Hemi Earn actions for viem.",
   "license": "MIT",
   "files": [

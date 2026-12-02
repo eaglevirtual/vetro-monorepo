@@ -89,6 +89,13 @@ export const hemiEarnAgentAbi = [
     type: "function",
   },
   {
+    inputs: [{ internalType: "address", name: "addr_", type: "address" }],
+    name: "isKeeper",
+    outputs: [{ internalType: "bool", name: "", type: "bool" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
     inputs: [],
     name: "owner",
     outputs: [{ internalType: "address", name: "", type: "address" }],

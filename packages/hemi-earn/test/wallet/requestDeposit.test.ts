@@ -543,6 +543,114 @@ describe("requestDeposit", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
+  it("emits 'deposit-failed-validation' when the balance no longer covers the refreshed fee after the approval", async function () {
+    const approvalReceipt = { status: "success" } as TransactionReceipt;
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValueOnce(7n).mockResolvedValueOnce(9n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(getBalance).mockResolvedValueOnce(7n).mockResolvedValueOnce(8n);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce(approvalReceipt);
+
+    const { emitter, promise } = requestDeposit(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailedValidation = vi.fn();
+    const onSettled = vi.fn();
+    emitter.on("deposit-failed-validation", onFailedValidation);
+    emitter.on("deposit-settled", onSettled);
+
+    await promise;
+
+    expect(getBalance).toHaveBeenCalledTimes(2);
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "insufficient balance for fee",
+    );
+    expect(writeContract).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("sends the request when the balance equals the refreshed fee after the approval", async function () {
+    const approvalReceipt = { status: "success" } as TransactionReceipt;
+    const depositReceipt = { status: "success" } as TransactionReceipt;
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValueOnce(7n).mockResolvedValueOnce(9n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(getBalance).mockResolvedValueOnce(7n).mockResolvedValueOnce(9n);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt)
+      .mockResolvedValueOnce(approvalReceipt)
+      .mockResolvedValueOnce(depositReceipt);
+
+    const { promise } = requestDeposit(mockWalletClient, validParameters);
+
+    await promise;
+
+    expect(writeContract).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      expect.objectContaining({ value: 9n }),
+    );
+  });
+
+  it("emits 'user-signed-approval' with the approval hash before waiting for its receipt", async function () {
+    const approvalHash =
+      "0x00000000000000000000000000000000000000000000000000000000000000a1";
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValue(0n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(approvalHash);
+    vi.mocked(waitForTransactionReceipt).mockRejectedValueOnce(
+      new Error("receipt error"),
+    );
+
+    const { emitter, promise } = requestDeposit(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUserSignedApproval = vi.fn();
+    emitter.on("user-signed-approval", onUserSignedApproval);
+
+    await promise;
+
+    expect(onUserSignedApproval).toHaveBeenCalledExactlyOnceWith(approvalHash);
+    expect(waitForTransactionReceipt).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      { hash: approvalHash },
+    );
+  });
+
+  it("emits 'unexpected-error' when approvalAmount is below the requested amount", async function () {
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.amount);
+    vi.mocked(quoteDeposit).mockResolvedValue(7n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+
+    const { emitter, promise } = requestDeposit(mockWalletClient, {
+      ...validParameters,
+      approvalAmount: validParameters.amount - 1n,
+    });
+
+    const onUnexpectedError = vi.fn();
+    const onSettled = vi.fn();
+    emitter.on("unexpected-error", onUnexpectedError);
+    emitter.on("deposit-settled", onSettled);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
+      new Error("approval amount 99 is below the required 100"),
+    );
+    expect(approve).not.toHaveBeenCalled();
+    expect(writeContract).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
   it("emits 'user-signing-approval-error' when the approval signing fails", async function () {
     const error = new Error("user rejected");
 

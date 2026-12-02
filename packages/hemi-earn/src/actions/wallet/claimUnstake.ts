@@ -1,25 +1,33 @@
 import { isAddressValid } from "@vetro-protocol/core";
 import { EventEmitter } from "events";
 import { toPromiseEvent } from "to-promise-event";
-import type { Address, TransactionReceipt, WalletClient } from "viem";
+import {
+  type Address,
+  type TransactionReceipt,
+  type WalletClient,
+  isAddressEqual,
+  zeroAddress,
+} from "viem";
 import {
   getBalance,
+  getBlock,
   waitForTransactionReceipt,
   writeContract,
 } from "viem/actions";
 
 import { hemiEarnAgentAbi } from "../../abi/hemiEarnAgentAbi.ts";
 import type { ClaimUnstakeEvents } from "../../types.ts";
+import { resolveTopUp } from "../../utils.ts";
+import { getUnstakeRequest } from "../public/getUnstakeRequest.ts";
+import { quoteRedeemFulfillment } from "../public/quoteRedeemFulfillment.ts";
 
 const runClaimUnstake = (
   walletClient: WalletClient,
   {
     address,
-    nativeFee = 0n,
     requestId,
   }: {
     address: Address;
-    nativeFee?: bigint;
     requestId: bigint;
   },
 ) =>
@@ -49,11 +57,52 @@ const runClaimUnstake = (
         return;
       }
 
-      if (nativeFee > 0n) {
+      const [unstakeRequest, latestBlock] =
+        (await Promise.all([
+          getUnstakeRequest(walletClient, { address, requestId }),
+          getBlock(walletClient),
+        ]).catch(() => undefined)) ?? [];
+
+      if (!unstakeRequest || !latestBlock) {
+        emitter.emit("tx-failed-validation", "failed to read the request");
+        return;
+      }
+
+      if (isAddressEqual(unstakeRequest.share, zeroAddress)) {
+        emitter.emit("tx-failed-validation", "request not found");
+        return;
+      }
+
+      // The Agent reverts with UnstakeNotMature before the cooldown ends.
+      if (latestBlock.timestamp < unstakeRequest.claimableAt) {
+        emitter.emit("tx-failed-validation", "unstake is not claimable yet");
+        return;
+      }
+
+      // The Agent adds msg.value to the fee stored with the request, so the call
+      // reverts when the fee rose above it and nothing tops it up.
+      emitter.emit("pre-quote");
+      const quotedFee = await quoteRedeemFulfillment(walletClient, {
+        address,
+        remoteAsset: unstakeRequest.asset,
+      }).catch((error: Error) => error);
+
+      if (quotedFee instanceof Error) {
+        emitter.emit("quote-failed", quotedFee);
+        return;
+      }
+      emitter.emit("quote-succeeded", quotedFee);
+
+      const value = resolveTopUp({
+        quote: quotedFee,
+        storedFee: unstakeRequest.nativeFee,
+      });
+
+      if (value > 0n) {
         const balance = await getBalance(walletClient, {
           address: account.address,
         });
-        if (balance < nativeFee) {
+        if (balance < value) {
           emitter.emit("tx-failed-validation", "insufficient balance for fee");
           return;
         }
@@ -68,7 +117,7 @@ const runClaimUnstake = (
         args: [requestId],
         chain,
         functionName: "claimUnstake",
-        value: nativeFee,
+        value,
       }).catch(function (error: Error) {
         emitter.emit("user-signing-tx-error", error);
       });

@@ -7,21 +7,35 @@ import {
 } from "viem";
 import {
   getBalance,
+  getBlock,
   waitForTransactionReceipt,
   writeContract,
 } from "viem/actions";
 import { mainnet } from "viem/chains";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getUnstakeRequest } from "../../src/actions/public/getUnstakeRequest.ts";
+import { quoteRedeemFulfillment } from "../../src/actions/public/quoteRedeemFulfillment.ts";
 import { claimUnstake } from "../../src/actions/wallet/claimUnstake.ts";
 
 vi.mock("viem/actions", () => ({
   getBalance: vi.fn(),
+  getBlock: vi.fn(),
   waitForTransactionReceipt: vi.fn(),
   writeContract: vi.fn(),
 }));
 
+vi.mock("../../src/actions/public/getUnstakeRequest.ts", () => ({
+  getUnstakeRequest: vi.fn(),
+}));
+
+vi.mock("../../src/actions/public/quoteRedeemFulfillment.ts", () => ({
+  quoteRedeemFulfillment: vi.fn(),
+}));
+
 const account = "0x1111111111111111111111111111111111111111" as Address;
+const asset = "0x2222222222222222222222222222222222222222" as Address;
+const share = "0x3333333333333333333333333333333333333333" as Address;
 
 const mockWalletClient = {
   account: { address: account },
@@ -30,11 +44,30 @@ const mockWalletClient = {
 
 const validParameters = {
   address: "0x000000000000000000000000000000000000dEaD" as Address,
-  nativeFee: 7n,
   requestId: 1n,
 };
 
+const unstakeRequest = {
+  amountOutMin: 0n,
+  asset,
+  claimableAt: 1_000n,
+  nativeFee: 3n,
+  operator: account,
+  share,
+  shares: 100n,
+  unstakingRequestId: 1n,
+};
+
 describe("claimUnstake", function () {
+  beforeEach(function () {
+    vi.mocked(getBalance).mockResolvedValue(1000n);
+    vi.mocked(getBlock).mockResolvedValue({
+      timestamp: 2_000n,
+    } as Awaited<ReturnType<typeof getBlock>>);
+    vi.mocked(getUnstakeRequest).mockResolvedValue(unstakeRequest);
+    vi.mocked(quoteRedeemFulfillment).mockResolvedValue(10n);
+  });
+
   it("emits 'tx-failed-validation' when wallet client chain is not defined", async function () {
     const walletClientWithoutChain = {
       account: mockWalletClient.account,
@@ -132,10 +165,9 @@ describe("claimUnstake", function () {
     expect(writeContract).not.toHaveBeenCalled();
   });
 
-  it("happy path: signs with the native-fee top-up and emits succeeded", async function () {
+  it("happy path: quotes the redeemed asset and sends only the shortfall over the stored fee", async function () {
     const receipt = { status: "success" } as TransactionReceipt;
 
-    vi.mocked(getBalance).mockResolvedValue(1000n);
     vi.mocked(writeContract).mockResolvedValue(zeroHash);
     vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt);
 
@@ -144,15 +176,29 @@ describe("claimUnstake", function () {
       validParameters,
     );
 
+    const onQuoteSucceeded = vi.fn();
     const onUserSigned = vi.fn();
     const onSucceeded = vi.fn();
+    emitter.on("quote-succeeded", onQuoteSucceeded);
     emitter.on("user-signed-tx", onUserSigned);
     emitter.on("tx-transaction-succeeded", onSucceeded);
 
     await promise;
 
+    expect(onQuoteSucceeded).toHaveBeenCalledExactlyOnceWith(10n);
     expect(onUserSigned).toHaveBeenCalledExactlyOnceWith(zeroHash);
     expect(onSucceeded).toHaveBeenCalledExactlyOnceWith(receipt);
+    expect(getUnstakeRequest).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      {
+        address: validParameters.address,
+        requestId: validParameters.requestId,
+      },
+    );
+    expect(quoteRedeemFulfillment).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      { address: validParameters.address, remoteAsset: asset },
+    );
     expect(getBalance).toHaveBeenCalledExactlyOnceWith(mockWalletClient, {
       address: account,
     });
@@ -163,9 +209,146 @@ describe("claimUnstake", function () {
         address: validParameters.address,
         args: [validParameters.requestId],
         functionName: "claimUnstake",
-        value: validParameters.nativeFee,
+        value: 7n,
       }),
     );
+  });
+
+  it("sends no value and skips the balance read when the stored fee covers the quote", async function () {
+    vi.mocked(quoteRedeemFulfillment).mockResolvedValue(3n);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue({
+      status: "success",
+    } as TransactionReceipt);
+
+    const { promise } = claimUnstake(mockWalletClient, validParameters);
+
+    await promise;
+
+    expect(getBalance).not.toHaveBeenCalled();
+    expect(writeContract).toHaveBeenCalledWith(
+      mockWalletClient,
+      expect.objectContaining({ value: 0n }),
+    );
+  });
+
+  it("emits 'tx-failed-validation' when the unstake request does not exist", async function () {
+    vi.mocked(getUnstakeRequest).mockResolvedValue({
+      ...unstakeRequest,
+      share: zeroAddress,
+    });
+
+    const { emitter, promise } = claimUnstake(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailedValidation = vi.fn();
+    emitter.on("tx-failed-validation", onFailedValidation);
+
+    await promise;
+
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "request not found",
+    );
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("emits 'tx-failed-validation' when the request read fails", async function () {
+    vi.mocked(getUnstakeRequest).mockRejectedValue(new Error("rpc error"));
+
+    const { emitter, promise } = claimUnstake(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailedValidation = vi.fn();
+    emitter.on("tx-failed-validation", onFailedValidation);
+
+    await promise;
+
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "failed to read the request",
+    );
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("emits 'tx-failed-validation' and quotes nothing before the cooldown ends", async function () {
+    vi.mocked(getBlock).mockResolvedValue({
+      timestamp: 999n,
+    } as Awaited<ReturnType<typeof getBlock>>);
+
+    const { emitter, promise } = claimUnstake(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailedValidation = vi.fn();
+    emitter.on("tx-failed-validation", onFailedValidation);
+
+    await promise;
+
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "unstake is not claimable yet",
+    );
+    expect(quoteRedeemFulfillment).not.toHaveBeenCalled();
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("sends the request when the block time equals claimableAt", async function () {
+    vi.mocked(getBlock).mockResolvedValue({
+      timestamp: 1_000n,
+    } as Awaited<ReturnType<typeof getBlock>>);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue({
+      status: "success",
+    } as TransactionReceipt);
+
+    const { promise } = claimUnstake(mockWalletClient, validParameters);
+
+    await promise;
+
+    expect(writeContract).toHaveBeenCalledOnce();
+  });
+
+  it("emits 'tx-failed-validation' when the latest block cannot be read", async function () {
+    vi.mocked(getBlock).mockRejectedValue(new Error("rpc error"));
+
+    const { emitter, promise } = claimUnstake(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailedValidation = vi.fn();
+    emitter.on("tx-failed-validation", onFailedValidation);
+
+    await promise;
+
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "failed to read the request",
+    );
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("emits 'quote-failed' when the quote throws", async function () {
+    const error = new Error("quote error");
+    vi.mocked(quoteRedeemFulfillment).mockRejectedValue(error);
+
+    const { emitter, promise } = claimUnstake(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onQuoteFailed = vi.fn();
+    const onSettled = vi.fn();
+    emitter.on("quote-failed", onQuoteFailed);
+    emitter.on("tx-settled", onSettled);
+
+    await promise;
+
+    expect(onQuoteFailed).toHaveBeenCalledExactlyOnceWith(error);
+    expect(writeContract).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledOnce();
   });
 
   it("emits 'tx-failed' when the receipt wait fails", async function () {
@@ -234,8 +417,8 @@ describe("claimUnstake", function () {
     expect(onSigningError).toHaveBeenCalledExactlyOnceWith(error);
   });
 
-  it("emits 'tx-failed-validation' when the balance is below the fee", async function () {
-    vi.mocked(getBalance).mockResolvedValue(1n);
+  it("emits 'tx-failed-validation' when the balance is below the fee top-up", async function () {
+    vi.mocked(getBalance).mockResolvedValue(6n);
 
     const { emitter, promise } = claimUnstake(
       mockWalletClient,
@@ -251,5 +434,22 @@ describe("claimUnstake", function () {
       "insufficient balance for fee",
     );
     expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("sends the request when the balance equals the fee top-up", async function () {
+    vi.mocked(getBalance).mockResolvedValue(7n);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue({
+      status: "success",
+    } as TransactionReceipt);
+
+    const { promise } = claimUnstake(mockWalletClient, validParameters);
+
+    await promise;
+
+    expect(writeContract).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      expect.objectContaining({ value: 7n }),
+    );
   });
 });
