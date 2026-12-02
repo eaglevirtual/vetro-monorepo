@@ -239,7 +239,11 @@ const run = function ({
         return;
       }
       const stepChainId = chainOf(stepId);
-      if ((await getChainId(clients.walletClient)) !== stepChainId) {
+      const walletChainId = await getChainId(clients.walletClient);
+      if (signal.aborted) {
+        return;
+      }
+      if (walletChainId !== stepChainId) {
         await switchChain(clients.walletClient, { id: stepChainId }).catch(
           () => undefined,
         );
