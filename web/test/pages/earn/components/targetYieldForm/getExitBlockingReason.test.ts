@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { getExitBlockingReason } from "../../../../../src/pages/earn/components/targetYieldForm/getExitBlockingReason";
 
 const open = {
+  canRequestRedeem: true,
   claimableShares: 0n,
-  isOpenToExit: true,
   maxRequestRedeem: 500n,
   shareBalance: 500n,
 };
@@ -18,17 +18,7 @@ describe("getExitBlockingReason", function () {
     expect(
       getExitBlockingReason({
         ...open,
-        isOpenToExit: false,
-        maxRequestRedeem: 0n,
-      }),
-    ).toBe("exit-window-closed");
-  });
-
-  it("returns 'exit-window-closed' when the vault has no epoch yet", function () {
-    expect(
-      getExitBlockingReason({
-        ...open,
-        isOpenToExit: null,
+        canRequestRedeem: false,
         maxRequestRedeem: 0n,
       }),
     ).toBe("exit-window-closed");
@@ -37,8 +27,8 @@ describe("getExitBlockingReason", function () {
   it("returns 'exit-window-closed' before 'nothing-to-exit'", function () {
     expect(
       getExitBlockingReason({
+        canRequestRedeem: false,
         claimableShares: 0n,
-        isOpenToExit: false,
         maxRequestRedeem: 0n,
         shareBalance: 0n,
       }),

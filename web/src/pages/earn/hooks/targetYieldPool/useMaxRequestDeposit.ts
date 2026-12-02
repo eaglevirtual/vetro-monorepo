@@ -4,32 +4,32 @@ import type { Address, Client } from "viem";
 
 export const maxRequestDepositQueryKey = ({
   account,
-  isEntryWindowOpen,
+  canRequestDeposit,
   stakingVaultAddress,
 }: {
   account: Address | undefined;
-  isEntryWindowOpen: boolean | undefined;
+  canRequestDeposit: boolean | undefined;
   stakingVaultAddress: Address;
 }) => [
   "target-yield-pool-max-request-deposit",
   account,
   stakingVaultAddress,
-  isEntryWindowOpen,
+  canRequestDeposit,
 ];
 
 export const maxRequestDepositOptions = ({
   account,
+  canRequestDeposit,
   client,
-  isEntryWindowOpen,
   stakingVaultAddress,
 }: {
   account: Address | undefined;
+  canRequestDeposit: boolean | undefined;
   client: Client | undefined;
-  isEntryWindowOpen: boolean | undefined;
   stakingVaultAddress: Address;
 }) =>
   queryOptions({
-    enabled: !!account && !!client && isEntryWindowOpen !== undefined,
+    enabled: !!account && !!client && canRequestDeposit !== undefined,
     queryFn: () =>
       getMaxRequestDeposit(client!, {
         address: stakingVaultAddress,
@@ -38,7 +38,7 @@ export const maxRequestDepositOptions = ({
       }),
     queryKey: maxRequestDepositQueryKey({
       account,
-      isEntryWindowOpen,
+      canRequestDeposit,
       stakingVaultAddress,
     }),
   });

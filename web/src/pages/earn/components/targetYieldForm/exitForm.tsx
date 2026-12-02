@@ -21,7 +21,7 @@ import { mainnet } from "networks/mainnet";
 import { StakeSubmitButton } from "pages/earn/components/earnForm/stakeSubmitButton";
 import { useDepositRequest } from "pages/earn/hooks/targetYieldPool/useDepositRequest";
 import { useDepositState } from "pages/earn/hooks/targetYieldPool/useDepositState";
-import { useIsOpenToExit } from "pages/earn/hooks/targetYieldPool/useIsOpenToExit";
+import { useEpochActions } from "pages/earn/hooks/targetYieldPool/useEpochActions";
 import { useMaxRequestRedeem } from "pages/earn/hooks/targetYieldPool/useMaxRequestRedeem";
 import {
   type RequestExitEmitter,
@@ -93,7 +93,7 @@ export function ExitForm({
   const nativeBalanceQuery = useNativeBalance(mainnet.id);
   const depositRequestQuery = useDepositRequest(stakingVaultAddress);
   const depositStateQuery = useDepositState(stakingVaultAddress);
-  const isOpenToExitQuery = useIsOpenToExit(stakingVaultAddress);
+  const epochActions = useEpochActions(stakingVaultAddress);
   const maxRequestRedeemQuery = useMaxRequestRedeem(stakingVaultAddress);
 
   const formState = combineQueryResults({
@@ -101,30 +101,30 @@ export function ExitForm({
       shareBalanceQuery,
       nativeBalanceQuery,
       depositRequestQuery,
-      isOpenToExitQuery,
       maxRequestRedeemQuery,
       depositStateQuery,
+      epochActions,
     ],
     select([
       shareBalance,
       nativeBalance,
       depositRequest,
-      isOpenToExit,
       maxRequestRedeem,
       depositState,
+      { actions },
     ]) {
       const claimableShares =
         depositRequest.state === "claimable" ? depositRequest.shares : 0n;
       return {
         availableShares: shareBalance + claimableShares,
         blockingReason: getExitBlockingReason({
+          canRequestRedeem: actions.canRequestRedeem,
           claimableShares,
-          isOpenToExit,
           maxRequestRedeem,
           shareBalance,
         }),
         claimableShares,
-        isTerminated: depositState !== null && depositState.isTerminated,
+        isTerminated: depositState.isTerminated,
         maxRequestRedeem,
         nativeBalance: nativeBalance.value,
       } as const;
@@ -147,9 +147,6 @@ export function ExitForm({
   });
 
   function getBlockingText() {
-    if (isOpenToExitQuery.isError) {
-      return t("pages.earn.fixed-term.exit-window-error");
-    }
     if (maxRequestRedeemQuery.isError) {
       return t("pages.earn.fixed-term.max-exit-error");
     }

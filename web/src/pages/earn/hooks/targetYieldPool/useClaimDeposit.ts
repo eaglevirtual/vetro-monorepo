@@ -13,7 +13,7 @@ import { type Address, maxUint256, type TransactionReceipt } from "viem";
 import { useAccount } from "wagmi";
 
 import { depositRequestQueryKey } from "./useDepositRequest";
-import { useIsEntryWindowOpen } from "./useIsEntryWindowOpen";
+import { useEpochActions } from "./useEpochActions";
 import { maxRequestRedeemQueryKey } from "./useMaxRequestRedeem";
 
 export type ClaimDepositEmitter = ReturnType<typeof claimDeposit>["emitter"];
@@ -38,7 +38,8 @@ export const useClaimDeposit = function ({
   const updateNativeBalanceAfterReceipt =
     useUpdateNativeBalanceAfterReceipt(chainId);
 
-  const isEntryWindowOpen = useIsEntryWindowOpen(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isEntryWindowOpen = epochActions?.epochPhase.isInEntryWindow;
 
   const depositRequestKey = depositRequestQueryKey({
     controller: account,
@@ -103,7 +104,7 @@ export const useClaimDeposit = function ({
       queryClient.invalidateQueries({
         queryKey: maxRequestRedeemQueryKey({
           account,
-          isOpenToExit: true,
+          isOpenToExit: epochActions?.actions.canRequestRedeem,
           stakingVaultAddress,
         }),
       });

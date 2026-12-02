@@ -4,7 +4,7 @@ import { useEthereumClient } from "hooks/useEthereumClient";
 import type { Address, Client } from "viem";
 import { useAccount } from "wagmi";
 
-import { useIsOpenToExit } from "./useIsOpenToExit";
+import { useEpochActions } from "./useEpochActions";
 
 export const maxRequestRedeemQueryKey = ({
   account,
@@ -50,7 +50,8 @@ const maxRequestRedeemOptions = ({
 export function useMaxRequestRedeem(stakingVaultAddress: Address) {
   const { address: account } = useAccount();
   const client = useEthereumClient();
-  const { data: isOpenToExit } = useIsOpenToExit(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isOpenToExit = epochActions?.actions.canRequestRedeem;
 
   return useQuery(
     maxRequestRedeemOptions({

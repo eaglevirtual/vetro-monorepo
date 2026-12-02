@@ -17,8 +17,8 @@ import { applyRequestDeposit } from "./applyRequestDeposit";
 import { depositRequestQueryKey } from "./useDepositRequest";
 import { depositsQueryKey } from "./useDeposits";
 import { type Epoch, epochQueryKey } from "./useEpoch";
+import { useEpochActions } from "./useEpochActions";
 import { useEpochId } from "./useEpochId";
-import { useIsOpenToExit } from "./useIsOpenToExit";
 import { maxRequestDepositQueryKey } from "./useMaxRequestDeposit";
 import { maxRequestRedeemQueryKey } from "./useMaxRequestRedeem";
 import { redeemRequestQueryKey } from "./useRedeemRequest";
@@ -48,7 +48,8 @@ export const useRequestDeposit = function ({
   const queryClient = useQueryClient();
 
   const { data: epochId } = useEpochId(stakingVaultAddress);
-  const { data: isOpenToExit } = useIsOpenToExit(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isOpenToExit = epochActions?.actions.canRequestRedeem;
   const { queryKey: nativeBalanceKey } = useNativeBalance(peggedToken.chainId);
   const updateNativeBalanceAfterReceipt = useUpdateNativeBalanceAfterReceipt(
     peggedToken.chainId,
@@ -62,7 +63,7 @@ export const useRequestDeposit = function ({
 
   const depositRequestKey = depositRequestQueryKey({
     controller: account,
-    isEntryWindowOpen: true,
+    isEntryWindowOpen: epochActions?.epochPhase.isInEntryWindow,
     stakingVaultAddress,
   });
 
@@ -70,7 +71,7 @@ export const useRequestDeposit = function ({
 
   const maxRequestDepositKey = maxRequestDepositQueryKey({
     account,
-    isEntryWindowOpen: true,
+    canRequestDeposit: epochActions?.actions.canRequestDeposit,
     stakingVaultAddress,
   });
 

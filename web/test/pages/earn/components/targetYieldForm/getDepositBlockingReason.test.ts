@@ -4,19 +4,15 @@ import { getDepositBlockingReason } from "../../../../../src/pages/earn/componen
 
 const depositState = {
   deposits: 400n,
-  entryWindow: { end: 2_000n, start: 1_000n },
-  isPaused: false,
-  isShutdown: false,
-  isTerminated: false,
   maxDeposits: 1_000n,
 };
 
 const open = {
   canEntry: true,
+  canRequestDeposit: true,
   depositState,
   hasPendingRequest: false,
   maxRequestDeposit: 600n,
-  now: 1_500n,
 };
 
 describe("getDepositBlockingReason", function () {
@@ -30,42 +26,13 @@ describe("getDepositBlockingReason", function () {
     );
   });
 
-  it("returns 'deposits-closed' before the entry window starts", function () {
-    expect(getDepositBlockingReason({ ...open, now: 999n })).toBe(
-      "deposits-closed",
-    );
-  });
-
-  it("returns undefined at the entry window start", function () {
-    expect(getDepositBlockingReason({ ...open, now: 1_000n })).toBeUndefined();
-  });
-
-  it("returns 'deposits-closed' at the entry window end", function () {
-    expect(getDepositBlockingReason({ ...open, now: 2_000n })).toBe(
-      "deposits-closed",
-    );
-  });
-
-  it.each(["isPaused", "isShutdown", "isTerminated"] as const)(
-    "returns 'deposits-closed' when %s is true",
-    function (flag) {
-      expect(
-        getDepositBlockingReason({
-          ...open,
-          depositState: { ...depositState, [flag]: true },
-          maxRequestDeposit: 0n,
-        }),
-      ).toBe("deposits-closed");
-    },
-  );
-
   it("returns 'deposits-closed' before 'cap-reached'", function () {
     expect(
       getDepositBlockingReason({
         ...open,
+        canRequestDeposit: false,
         depositState: { ...depositState, deposits: 1_000n },
         maxRequestDeposit: 0n,
-        now: 2_500n,
       }),
     ).toBe("deposits-closed");
   });

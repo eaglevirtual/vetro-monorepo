@@ -34,6 +34,9 @@ export {
   vusdxAddress,
 } from "./targetYieldVaultAddresses.ts";
 
+export { getEpochActions } from "./utils/getEpochActions.ts";
+export { getEpochPhase } from "./utils/getEpochPhase.ts";
+
 // Export factory functions for .extend() pattern
 export const targetYieldEarnPublicActions = () => (client: Client) => ({
   getCancelableDepositRequest: (

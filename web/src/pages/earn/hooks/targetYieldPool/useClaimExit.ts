@@ -11,7 +11,7 @@ import { getReceivedAmount } from "utils/receipt";
 import { type Address, maxUint256, type TransactionReceipt } from "viem";
 import { useAccount } from "wagmi";
 
-import { useIsOpenToExit } from "./useIsOpenToExit";
+import { useEpochActions } from "./useEpochActions";
 import { redeemRequestQueryKey } from "./useRedeemRequest";
 
 export type ClaimExitEmitter = ReturnType<typeof claimRedeem>["emitter"];
@@ -37,7 +37,8 @@ export const useClaimExit = function ({
   const updateNativeBalanceAfterReceipt =
     useUpdateNativeBalanceAfterReceipt(chainId);
 
-  const { data: isOpenToExit } = useIsOpenToExit(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isOpenToExit = epochActions?.actions.canRequestRedeem;
 
   const redeemRequestKey = redeemRequestQueryKey({
     controller: account,

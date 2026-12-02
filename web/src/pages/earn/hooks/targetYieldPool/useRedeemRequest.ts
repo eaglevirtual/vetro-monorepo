@@ -5,7 +5,7 @@ import type { Address, Client } from "viem";
 import { useAccount } from "wagmi";
 
 import { getRedeemRequestState } from "./getRedeemRequestState";
-import { useIsOpenToExit } from "./useIsOpenToExit";
+import { useEpochActions } from "./useEpochActions";
 
 export const redeemRequestQueryKey = ({
   controller,
@@ -23,11 +23,13 @@ export const redeemRequestQueryKey = ({
 ];
 
 const redeemRequestOptions = ({
+  canCancelRedeem,
   client,
   controller,
   isOpenToExit,
   stakingVaultAddress,
 }: {
+  canCancelRedeem: boolean;
   client: Client | undefined;
   controller: Address | undefined;
   isOpenToExit: boolean | null | undefined;
@@ -47,16 +49,24 @@ const redeemRequestOptions = ({
       isOpenToExit,
       stakingVaultAddress,
     }),
-    select: getRedeemRequestState,
+    select(data) {
+      const request = getRedeemRequestState(data);
+      return {
+        ...request,
+        canCancel: request.canCancel && canCancelRedeem,
+      };
+    },
   });
 
 export function useRedeemRequest(stakingVaultAddress: Address) {
   const { address: controller } = useAccount();
   const client = useEthereumClient();
-  const { data: isOpenToExit } = useIsOpenToExit(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isOpenToExit = epochActions?.actions.canRequestRedeem;
 
   return useQuery(
     redeemRequestOptions({
+      canCancelRedeem: epochActions?.actions.canCancelRedeem ?? false,
       client,
       controller,
       isOpenToExit,

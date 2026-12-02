@@ -13,8 +13,8 @@ import { useAccount } from "wagmi";
 import { depositRequestQueryKey } from "./useDepositRequest";
 import { depositsQueryKey } from "./useDeposits";
 import { epochQueryKey } from "./useEpoch";
+import { useEpochActions } from "./useEpochActions";
 import { useEpochId } from "./useEpochId";
-import { useIsEntryWindowOpen } from "./useIsEntryWindowOpen";
 import { maxRequestDepositQueryKey } from "./useMaxRequestDeposit";
 
 export type CancelDepositRequestEmitter = ReturnType<
@@ -45,7 +45,8 @@ export const useCancelDepositRequest = function ({
     peggedToken.chainId,
   );
 
-  const isEntryWindowOpen = useIsEntryWindowOpen(stakingVaultAddress);
+  const { data: epochActions } = useEpochActions(stakingVaultAddress);
+  const isEntryWindowOpen = epochActions?.epochPhase.isInEntryWindow;
 
   const depositRequestKey = depositRequestQueryKey({
     controller: account,
@@ -101,7 +102,7 @@ export const useCancelDepositRequest = function ({
       queryClient.invalidateQueries({
         queryKey: maxRequestDepositQueryKey({
           account,
-          isEntryWindowOpen: true,
+          canRequestDeposit: epochActions?.actions.canRequestDeposit,
           stakingVaultAddress,
         }),
       });

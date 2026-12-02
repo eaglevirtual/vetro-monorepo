@@ -436,7 +436,6 @@
         "exit-review": "Exit review",
         "exit-state-error": "Error loading exit details",
         "exit-window-closed": "Exit window closed",
-        "exit-window-error": "Error loading exit window",
         "fixed-until": "Fixed until {{date}}",
         "header-title": "Target fixed yield",
         "locked-note": "Your {{symbol}} is locked until {{date}}.\nThere is no early exit.",

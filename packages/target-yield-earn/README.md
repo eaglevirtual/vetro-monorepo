@@ -117,6 +117,9 @@ const claimableRedeemShares = await getClaimableRedeemRequest(publicClient, {
 
 ## API
 
+- `getEpochPhase({ epoch, now })` — derives the vault phase and window flags from time. Pass the `getEpoch` result as `epoch`, or `null` when no epoch has started (`getEpochId` returns `0n`). `now` is a Unix timestamp in seconds as a bigint. The phase is `no-epoch` for `null`, `active` during `[start, end)`, and `limbo` before the epoch start or at/after the epoch end. `isInEntryWindow`, `isInExitWindow` and `isAccruing` use half-open windows and can overlap.
+- `getEpochActions({ epochPhase, isPaused, isShutdown, isTerminated })` — derives request and cancellation gates from the epoch phase and vault switches. Pausing blocks deposits only. Shutdown blocks deposit and redeem requests but not redeem cancellation. Termination disables deposits and allows redeem requests at any time while not shut down.
+
 - Public actions (reads):
   - `getCancelableDepositRequest(client, { address, controller })` — assets in the controller's deposit request that `cancelDepositRequest` can refund now. `0n` when there is no request or the request is fulfilled. A request from the current epoch is cancelable only during the entry window. A request from an earlier epoch is always cancelable until fulfillment.
   - `getCancelableRedeemRequest(client, { address, controller })` — shares in the controller's redeem request that `cancelRedeemRequest` can return now. `0n` when there is no request, when the request is fulfilled, outside the exit window, or when the request is from an earlier epoch.
