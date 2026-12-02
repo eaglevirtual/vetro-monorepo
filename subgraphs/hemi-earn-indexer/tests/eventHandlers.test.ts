@@ -732,6 +732,8 @@ describe("rate snapshots", function () {
     expect(rate.rateNumerator).toBe(999n);
     expect(rate.rateDenominator).toBe(12n);
     expect(rate.timestamp).toBe(1_700_000_200n);
+    expect(rate.blockNumber).toBe(BigInt(ETH_START));
+    expect(rate.logIndex).toBe(3);
   });
 
   it("records a redeem rate point consuming unstaked", async function () {
@@ -765,6 +767,8 @@ describe("rate snapshots", function () {
     expect(rate.asset).toBe(ASSET.toLowerCase());
     expect(rate.rateNumerator).toBe(480n);
     expect(rate.rateDenominator).toBe(500n);
+    expect(rate.blockNumber).toBe(BigInt(ETH_START));
+    expect(rate.logIndex).toBe(4);
   });
 
   it("records no rate point when the asset is unknown", async function () {

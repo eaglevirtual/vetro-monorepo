@@ -13,6 +13,7 @@ import { runQuery } from "../graphql.ts";
 import { paginateSubgraphQuery } from "../paginate-subgraph-query.ts";
 
 import { bandActivity } from "./band-activity.ts";
+import { fetchLastSwapTick } from "./last-swap.ts";
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
 import type { PoolIdentity } from "./pool-cache.ts";
 import { feeApr, lastFullDay, poolTvlUsd } from "./pool-metrics.ts";
@@ -51,19 +52,6 @@ const poolQuery = `
         decimals
       }
       token1Price
-    }
-  }
-`;
-
-const lastSwapQuery = `
-  query LastSwap($pool: String!, $since: BigInt!) {
-    swaps(
-      first: 1
-      orderBy: timestamp
-      orderDirection: desc
-      where: { pool: $pool, timestamp_lte: $since }
-    ) {
-      tick
     }
   }
 `;
@@ -140,12 +128,12 @@ const fetchPoolSwaps = async function ({
   });
   const pool = poolAddress.toLowerCase();
   const since = Math.floor(sinceSeconds);
-  const [lastSwap, windowSwaps] = await Promise.all([
-    runQuery<{ swaps: { tick: string | null }[] }>({
+  const [startTick, windowSwaps] = await Promise.all([
+    fetchLastSwapTick({
       headers,
-      query: lastSwapQuery,
+      pool,
+      since,
       url,
-      variables: { pool, since: String(since) },
     }),
     paginateSubgraphQuery<RawSwap>({
       cursor: {
@@ -165,9 +153,8 @@ const fetchPoolSwaps = async function ({
       },
     }),
   ]);
-  const startTick = lastSwap.swaps[0]?.tick;
   return {
-    startTick: startTick ? Number(startTick) : undefined,
+    startTick,
     // Swaps in one block share a timestamp, so sort them by execution order.
     swaps: windowSwaps
       .filter((swap) => swap.tick !== null)
