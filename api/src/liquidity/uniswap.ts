@@ -4,15 +4,14 @@ import { readContract } from "viem/actions";
 import { mainnet } from "viem/chains";
 import { balanceOf, decimals } from "viem-erc20/actions";
 
-import { fulfilledValues } from "../utils/promises.ts";
-
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
+import type { PoolIdentity } from "./pool-cache.ts";
 import { feeApr, poolTvlUsd } from "./pool-metrics.ts";
 import { findV3Pools, type V3Pool } from "./v3-factory.ts";
 import { poolAbi } from "./v3-pool-state.ts";
 import { sqrtRatioX96ToPrice } from "./v3-position-math.ts";
 import { fetchV3SubgraphPools, type V3SubgraphPool } from "./v3-subgraph.ts";
-import { v3PoolUsdValues } from "./v3-usd-prices.ts";
+import { getV3PoolUsdValues } from "./v3-usd-prices.ts";
 
 const factoryAddress = "0x1F98431c8aD98523631AE4a59f267346ea31F984";
 const uniswapSubgraphId = "5zvR82QoaXYFyDEKLZ9t6v9adgnptxYpKpSbxtgVENFV";
@@ -53,13 +52,13 @@ const fetchPoolState = async function ({
 
 const buildPool = async function ({
   client,
+  getPortalPrices,
   pool,
-  portalPrices,
   subgraphPool,
 }: {
   client: Client;
+  getPortalPrices: () => Promise<Record<string, string>>;
   pool: V3Pool;
-  portalPrices: Record<string, string>;
   subgraphPool: V3SubgraphPool | undefined;
 }): Promise<DexPool> {
   if (!subgraphPool) {
@@ -68,8 +67,8 @@ const buildPool = async function ({
     );
   }
   const { amounts, token1PerToken0 } = await fetchPoolState({ client, pool });
-  const { feesUsd24h, usdPrices, volumeUsd24h } = v3PoolUsdValues({
-    portalPrices,
+  const { feesUsd24h, usdPrices, volumeUsd24h } = await getV3PoolUsdValues({
+    getPortalPrices,
     subgraphPool,
     token1PerToken0,
     tokens: [pool.token0, pool.token1],
@@ -109,25 +108,31 @@ export async function getUniswapPools({
   portalApiUrl: string;
   subgraphApiKey: string | undefined;
 }) {
-  const [pools, portalPrices] = await Promise.all([
-    findV3Pools({ client, factoryAddress }),
-    getLiquidityUsdPrices({ client, portalApiUrl }),
-  ]);
-  const subgraphPools = await fetchV3SubgraphPools({
-    addresses: pools.map((pool) => pool.address),
-    nowSeconds,
-    subgraphApiKey,
-    subgraphId: uniswapSubgraphId,
-  }).catch(function (error) {
+  const pools = await findV3Pools({ client, factoryAddress });
+  const discoveredPools: PoolIdentity[] = pools.map((pool) => ({
+    address: pool.address,
+    chainId: mainnet.id,
+  }));
+  let subgraphPools: V3SubgraphPool[];
+  try {
+    subgraphPools = await fetchV3SubgraphPools({
+      addresses: pools.map((pool) => pool.address),
+      nowSeconds,
+      subgraphApiKey,
+      subgraphId: uniswapSubgraphId,
+    });
+  } catch (error) {
     console.warn(`Failed to get the Uniswap subgraph pools: ${error.message}`);
-    return [];
-  });
+    return { discoveredPools, pools: [] };
+  }
+  let pricesPromise: Promise<Record<string, string>> | undefined;
   const results = await Promise.allSettled(
     pools.map((pool) =>
       buildPool({
         client,
+        getPortalPrices: () =>
+          (pricesPromise ??= getLiquidityUsdPrices({ client, portalApiUrl })),
         pool,
-        portalPrices,
         subgraphPool: subgraphPools.find((subgraphPool) =>
           isAddressEqual(subgraphPool.id, pool.address),
         ),
@@ -141,5 +146,10 @@ export async function getUniswapPools({
       );
     }
   });
-  return fulfilledValues(results);
+  return {
+    discoveredPools,
+    pools: results.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    ),
+  };
 }

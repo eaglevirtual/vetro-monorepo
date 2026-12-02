@@ -11,17 +11,17 @@ import { mainnet } from "viem/chains";
 import { theGraphSubgraph } from "../env.ts";
 import { runQuery } from "../graphql.ts";
 import { paginateSubgraphQuery } from "../paginate-subgraph-query.ts";
-import { fulfilledValues } from "../utils/promises.ts";
 
 import { bandActivity } from "./band-activity.ts";
 import { getLiquidityUsdPrices } from "./oracle-usd-prices.ts";
+import type { PoolIdentity } from "./pool-cache.ts";
 import { feeApr, lastFullDay, poolTvlUsd } from "./pool-metrics.ts";
 import { fetchSushiSubgraphPools } from "./sushi-subgraph.ts";
 import { findV3Pools } from "./v3-factory.ts";
 import { fetchV3PoolState } from "./v3-pool-state.ts";
 import { computeBandAmounts, priceToTick } from "./v3-position-math.ts";
 import type { V3SubgraphPool } from "./v3-subgraph.ts";
-import { v3PoolUsdValues } from "./v3-usd-prices.ts";
+import { getV3PoolUsdValues } from "./v3-usd-prices.ts";
 
 const factoryAddress = "0xbACEB8eC6b9355Dfc0269C18bac9d6E2Bdc29C4F";
 
@@ -206,15 +206,15 @@ const splitOpeningSwap = function ({
 const getSushiPool = async function ({
   address,
   client,
+  getPortalPrices,
   nowSeconds,
-  portalPrices,
   subgraphApiKey,
   subgraphPool,
 }: {
   address: Address;
   client: Client;
+  getPortalPrices: () => Promise<Record<string, string>>;
   nowSeconds: number;
-  portalPrices: Record<string, string>;
   subgraphApiKey: string | undefined;
   subgraphPool: V3SubgraphPool | undefined;
 }) {
@@ -227,28 +227,14 @@ const getSushiPool = async function ({
     poolRanges.find((pool) => isAddressEqual(pool.address, address))?.ranges ??
     [];
   const { since: sinceSeconds, until: untilSeconds } = lastFullDay(nowSeconds);
-  const poolSwapsPromise =
-    ranges.length > 0
-      ? fetchPoolSwaps({
-          poolAddress: address,
-          sinceSeconds,
-          subgraphApiKey,
-          untilSeconds,
-        }).catch(function (error) {
-          console.warn(
-            `Failed to get the 24h swaps of Sushi pool ${address}, so it has no range rows: ${error.message}`,
-          );
-          return undefined;
-        })
-      : undefined;
   const data = await fetchPoolData(address);
   const tokens = [data.token0, data.token1].map((token) => ({
     address: checksumAddress(token.address),
     decimals: token.decimals,
   }));
 
-  const { feesUsd24h, usdPrices, volumeUsd24h } = v3PoolUsdValues({
-    portalPrices,
+  const { feesUsd24h, usdPrices, volumeUsd24h } = await getV3PoolUsdValues({
+    getPortalPrices,
     subgraphPool,
     token1PerToken0: data.token1Price,
     tokens: tokens.map((token) => token.address),
@@ -301,7 +287,7 @@ const getSushiPool = async function ({
     ),
     volumeShare: 1,
   });
-  if (!poolSwapsPromise) {
+  if (ranges.length === 0) {
     return [fullRange];
   }
 
@@ -322,18 +308,14 @@ const getSushiPool = async function ({
         ...decimals,
         price: Math.max(...ranges.map((range) => range.upperPrice)),
       }),
-    }).catch(function (error) {
-      console.warn(
-        `Failed to read the state of Sushi pool ${address}, so it has no range rows: ${error.message}`,
-      );
-      return undefined;
     }),
-    poolSwapsPromise,
+    fetchPoolSwaps({
+      poolAddress: address,
+      sinceSeconds,
+      subgraphApiKey,
+      untilSeconds,
+    }),
   ]);
-
-  if (!poolState || !poolSwaps) {
-    return [fullRange];
-  }
 
   const { opening, swaps } = splitOpeningSwap({
     currentTick: poolState.currentTick,
@@ -391,25 +373,31 @@ export async function getSushiPools({
           !discovered.some((pool) => isAddressEqual(pool.address, address)),
       ),
   ];
-  const [subgraphPools, portalPrices] = await Promise.all([
-    fetchSushiSubgraphPools({
+  const discoveredPools: PoolIdentity[] = addresses.map((address) => ({
+    address,
+    chainId: mainnet.id,
+  }));
+  let subgraphPools: V3SubgraphPool[];
+  try {
+    subgraphPools = await fetchSushiSubgraphPools({
       addresses,
       nowSeconds,
       subgraphApiKey,
       subgraphId: sushiSubgraphId,
-    }).catch(function (error) {
-      console.warn(`Failed to get the Sushi subgraph pools: ${error.message}`);
-      return [];
-    }),
-    getLiquidityUsdPrices({ client, portalApiUrl }),
-  ]);
+    });
+  } catch (error) {
+    console.warn(`Failed to get the Sushi subgraph pools: ${error.message}`);
+    return { discoveredPools, pools: [] };
+  }
+  let pricesPromise: Promise<Record<string, string>> | undefined;
   const results = await Promise.allSettled(
     addresses.map((address) =>
       getSushiPool({
         address,
         client,
+        getPortalPrices: () =>
+          (pricesPromise ??= getLiquidityUsdPrices({ client, portalApiUrl })),
         nowSeconds,
-        portalPrices,
         subgraphApiKey,
         subgraphPool: subgraphPools.find((subgraphPool) =>
           isAddressEqual(subgraphPool.id, address),
@@ -424,5 +412,10 @@ export async function getSushiPools({
       );
     }
   });
-  return fulfilledValues(results).flat();
+  return {
+    discoveredPools,
+    pools: results.flatMap((result) =>
+      result.status === "fulfilled" ? result.value : [],
+    ),
+  };
 }

@@ -41,9 +41,9 @@ export const keyedWarmTask = <Item, Data>(task: KeyedWarmTask<Item, Data>) =>
 
 // Keep the last good value through an upstream outage of up to a day; entries
 // still expire if the cron stalls.
-const cacheTtl = 24 * 60 * 60;
+export const warmCacheTtlSeconds = 24 * 60 * 60;
 
-const containsNonFiniteNumber = function (value: unknown): boolean {
+export const containsNonFiniteNumber = function (value: unknown): boolean {
   if (typeof value === "number") {
     return !Number.isFinite(value);
   }
@@ -103,7 +103,9 @@ export async function readWarmedTask<Item = never, Data = unknown>({
   // data and report background write failures — mirroring the cron path.
   c.executionCtx.waitUntil(
     kv
-      .put(key, JSON.stringify(data), { expirationTtl: cacheTtl })
+      .put(key, JSON.stringify(data), {
+        expirationTtl: warmCacheTtlSeconds,
+      })
       .catch((error) => Sentry.captureException(error)),
   );
   return data;
@@ -146,7 +148,7 @@ export async function warmScheduled({
             throw new Error(`Warm task produced no data for ${key}`);
           }
           await kv.put(key, JSON.stringify(data), {
-            expirationTtl: cacheTtl,
+            expirationTtl: warmCacheTtlSeconds,
           });
         } catch (error) {
           Sentry.captureException(error);

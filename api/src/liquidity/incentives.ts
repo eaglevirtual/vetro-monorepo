@@ -15,10 +15,13 @@ import {
   strategyRewardsApr,
 } from "./stake-dao.ts";
 
-type MerklReward = {
+export type MerklIdentifier = { address: Address; chainId: number };
+
+export type MerklReward = {
   apr: number;
   campaignId: Hash;
   chainId: number;
+  end: number;
   identifier: Address;
   opportunityId: string;
   token: DexRewardToken;
@@ -58,6 +61,23 @@ const poolAddresses = (pool: DexPool) =>
     pool.dex === "curve" ? pool.dexMetadata.lpTokenAddress : undefined,
   ].filter((address) => address !== undefined);
 
+export function merklIdentifiersForPools(pools: DexPool[]) {
+  const identifiers = pools.flatMap((pool) =>
+    poolAddresses(pool).map((address) => ({
+      address,
+      chainId: pool.chainId,
+    })),
+  );
+  return [
+    ...new Map(
+      identifiers.map((identifier) => [
+        `${identifier.chainId}:${identifier.address.toLowerCase()}`,
+        identifier,
+      ]),
+    ).values(),
+  ];
+}
+
 export const getMerklRewards = async function ({
   nowSeconds,
   pools,
@@ -65,10 +85,10 @@ export const getMerklRewards = async function ({
   nowSeconds: number;
   pools: DexPool[];
 }) {
-  const identifiers = [...new Set(pools.flatMap(poolAddresses))];
+  const identifiers = merklIdentifiersForPools(pools);
   const opportunities = await getLiveOpportunities({
     chainIds: [mainnet.id, hemi.id],
-    identifiers,
+    identifiers: identifiers.map(({ address }) => address),
   });
   return opportunities.flatMap(function (opportunity) {
     opportunity.campaigns.forEach(validateCampaignWindow);
@@ -84,6 +104,7 @@ export const getMerklRewards = async function ({
       apr: campaign.apr,
       campaignId: campaign.campaignId,
       chainId: opportunity.chainId,
+      end: Number(campaign.endTimestamp),
       identifier: checksumAddress(opportunity.identifier),
       opportunityId: opportunity.id,
       token: {
@@ -162,9 +183,11 @@ const stakeDaoReward = function ({
 };
 
 const merklRewards = function ({
+  nowSeconds,
   pool,
   sources,
 }: {
+  nowSeconds: number;
   pool: DexPool;
   sources: IncentiveSources;
 }): DexPoolReward[] {
@@ -172,6 +195,7 @@ const merklRewards = function ({
   return sources.merklRewards
     .filter(
       (reward) =>
+        reward.end > nowSeconds &&
         reward.chainId === pool.chainId &&
         addresses.some((address) => isAddressEqual(address, reward.identifier)),
     )
@@ -204,6 +228,6 @@ export const addIncentives = ({
   rewards: [
     ...pool.rewards,
     ...stakeDaoReward({ nowSeconds, pool, sources }),
-    ...merklRewards({ pool, sources }),
+    ...merklRewards({ nowSeconds, pool, sources }),
   ],
 });

@@ -31,9 +31,10 @@ import {
   parseAcceptanceRequest,
   verifyAcceptanceSignature,
 } from "./hemi-earn-terms.ts";
-import { addIncentives } from "./liquidity/incentives.ts";
+import { addIncentives, getMerklRewards } from "./liquidity/incentives.ts";
 import { venues } from "./liquidity/index.ts";
 import { excludeLowTvlPools } from "./liquidity/low-tvl.ts";
+import { freshVenuePools } from "./liquidity/pool-cache.ts";
 import { getNetRevenue } from "./net-revenue.ts";
 import {
   validateAddress,
@@ -51,6 +52,7 @@ import {
   fulfilledValues,
   throwIfAllRejected,
   valueOrEmpty,
+  withTimeout,
 } from "./utils/promises.ts";
 import { createOriginFn, parseOrigins } from "./validate-origin.ts";
 import * as variableStake from "./variable-stake.ts";
@@ -362,29 +364,55 @@ const includesLowTvl = (c: Context) => c.req.query("includeLowTvl") === "true";
 const includesRanges = (c: Context) => c.req.query("includeRanges") === "true";
 
 const readLiquidityPools = async function (c: Context<{ Bindings: Env }>) {
-  const [venueResults, sourceResults] = await Promise.all([
-    Promise.allSettled(
-      venues.map((venue) =>
-        readWarmedTask({ c, item: venue, task: liquidityVenuePoolsTask }),
-      ),
+  const poolsPromise = Promise.allSettled(
+    venues.map((venue) =>
+      readWarmedTask({ c, item: venue, task: liquidityVenuePoolsTask }),
     ),
+  ).then(function (results) {
+    throwIfAllRejected(results);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    return fulfilledValues(results).flatMap((cached) =>
+      freshVenuePools({ cached, nowSeconds }),
+    );
+  });
+  const [pools, sourceResults] = await Promise.all([
+    poolsPromise,
     Promise.allSettled([
       readWarmedTask({ c, task: liquidityCampaignGaugesTask }),
-      readWarmedTask({ c, task: liquidityMerklRewardsTask }),
+      readWarmedTask({
+        c,
+        task: {
+          ...liquidityMerklRewardsTask,
+          async produce() {
+            const requestPools = await poolsPromise;
+            if (requestPools.length === 0) {
+              throw new Error("No DEX pools to read Merkl rewards for");
+            }
+            return withTimeout(
+              getMerklRewards({
+                nowSeconds: Math.floor(Date.now() / 1000),
+                pools: requestPools,
+              }),
+            );
+          },
+        },
+      }),
       readWarmedTask({ c, task: liquidityStrategiesTask }),
     ]),
   ]);
-  throwIfAllRejected(venueResults);
-  const [campaignGauges, merklRewards, strategies] = sourceResults;
+  sourceResults.forEach(function (result) {
+    if (result.status === "rejected") {
+      Sentry.captureException(result.reason);
+      c.header("Cache-Control", "no-store");
+    }
+  });
   const nowSeconds = Math.floor(Date.now() / 1000);
   const sources = {
-    campaignGauges: valueOrEmpty(campaignGauges),
-    merklRewards: valueOrEmpty(merklRewards),
-    strategies: valueOrEmpty(strategies),
+    campaignGauges: valueOrEmpty(sourceResults[0]),
+    merklRewards: valueOrEmpty(sourceResults[1]),
+    strategies: valueOrEmpty(sourceResults[2]),
   };
-  return fulfilledValues(venueResults)
-    .flat()
-    .map((pool) => addIncentives({ nowSeconds, pool, sources }));
+  return pools.map((pool) => addIncentives({ nowSeconds, pool, sources }));
 };
 
 app.get(
