@@ -310,6 +310,53 @@ describe("claimWithdrawBatch", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
+  it("should emit 'claim-withdraw-batch-failed' when the transaction fails", async function () {
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockRejectedValue(
+      new Error("Transaction failed"),
+    );
+
+    const { emitter, promise } = claimWithdrawBatch(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailed = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("claim-withdraw-batch-failed", onFailed);
+    emitter.on("claim-withdraw-batch-settled", onSettled);
+
+    await promise;
+
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("should emit 'unexpected-error' when claim withdraw batch throws", async function () {
+    vi.mocked(writeContract).mockImplementation(function () {
+      throw new Error("Unexpected error");
+    });
+
+    const { emitter, promise } = claimWithdrawBatch(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUnexpectedError = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("unexpected-error", onUnexpectedError);
+    emitter.on("claim-withdraw-batch-settled", onSettled);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+    );
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
   it("should emit 'claim-withdraw-batch-transaction-reverted' when transaction reverts", async function () {
     const receipt = {
       status: "reverted",

@@ -267,6 +267,53 @@ describe("requestRedeem", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
+  it("should emit 'request-redeem-failed' when the transaction fails", async function () {
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockRejectedValue(
+      new Error("Transaction failed"),
+    );
+
+    const { emitter, promise } = requestRedeem(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailed = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("request-redeem-failed", onFailed);
+    emitter.on("request-redeem-settled", onSettled);
+
+    await promise;
+
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("should emit 'unexpected-error' when request redeem throws", async function () {
+    vi.mocked(writeContract).mockImplementation(function () {
+      throw new Error("Unexpected error");
+    });
+
+    const { emitter, promise } = requestRedeem(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUnexpectedError = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("unexpected-error", onUnexpectedError);
+    emitter.on("request-redeem-settled", onSettled);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+    );
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
   it("should emit 'request-redeem-transaction-reverted' when transaction reverts", async function () {
     const receipt = {
       status: "reverted",
