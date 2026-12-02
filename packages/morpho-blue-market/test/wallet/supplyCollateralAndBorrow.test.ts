@@ -144,10 +144,20 @@ describe("supplyCollateralAndBorrow", function () {
     const onSupplySucceeded = vi.fn();
     const onBorrowSucceeded = vi.fn();
     const onSettled = vi.fn();
+    const onSupplySettled = vi.fn();
+    const onBorrowSettled = vi.fn();
 
     emitter.on("supply-collateral-transaction-succeeded", onSupplySucceeded);
     emitter.on("borrow-assets-transaction-succeeded", onBorrowSucceeded);
     emitter.on("supply-collateral-and-borrow-settled", onSettled);
+    (emitter as unknown as EventEmitter<SupplyCollateralEvents>).on(
+      "supply-collateral-settled",
+      onSupplySettled,
+    );
+    (emitter as unknown as EventEmitter<BorrowAssetsEvents>).on(
+      "borrow-assets-settled",
+      onBorrowSettled,
+    );
 
     await promise;
 
@@ -174,6 +184,8 @@ describe("supplyCollateralAndBorrow", function () {
       }),
     );
     expect(onSettled).toHaveBeenCalledOnce();
+    expect(onSupplySettled).not.toHaveBeenCalled();
+    expect(onBorrowSettled).not.toHaveBeenCalled();
   });
 
   it("should emit the borrow signing error when borrow fails", async function () {
