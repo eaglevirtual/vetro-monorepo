@@ -120,8 +120,12 @@ export const Analytics = function () {
       </div>
       {selectedTab === "overview" ? (
         <>
-          <AllocationRow>
+          <AllocationRow className="md:divide-x md:divide-gray-200">
             <TvlCard
+              peggedToken={selectedToken}
+              peggedTokenError={isPeggedTokensError}
+            />
+            <BalanceSheetCard
               peggedToken={selectedToken}
               peggedTokenError={isPeggedTokensError}
             />
