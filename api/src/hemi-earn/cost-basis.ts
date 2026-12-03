@@ -141,19 +141,22 @@ async function getEarnAssets(indexer: Subgraph) {
   return RateSnapshot.map((row) => row.asset.toLowerCase());
 }
 
-async function fetchRateBound({
-  assets,
-  comparator,
-  indexer,
-  order,
-  timestamp,
-}: {
+type RateBoundParams = {
   assets: string[];
   comparator: "_gte" | "_lte";
   indexer: Subgraph;
   order: "asc" | "desc";
   timestamp: string;
-}) {
+};
+
+async function queryRateBound({
+  assets,
+  comparator,
+  indexer,
+  order,
+  timestamp,
+  withBlockOrder,
+}: RateBoundParams & { withBlockOrder: boolean }) {
   const { RateSnapshot } = await graphql.runQuery<{
     RateSnapshot: RateSnapshotRow[];
   }>({
@@ -162,7 +165,10 @@ async function fetchRateBound({
       query GetRateBound($assets: [String!]!, $timestamp: numeric!) {
         RateSnapshot(
           where: { asset: { _in: $assets }, timestamp: { ${comparator}: $timestamp } }
-          order_by: { timestamp: ${order} }
+          order_by: [
+            { timestamp: ${order} }
+            ${withBlockOrder ? `{ blockNumber: ${order} } { logIndex: ${order} }` : ""}
+          ]
           limit: 1
         ) {
           rateDenominator
@@ -173,6 +179,23 @@ async function fetchRateBound({
     variables: { assets, timestamp },
   });
   return RateSnapshot[0] ?? null;
+}
+
+// TODO: Remove this fallback once the indexer with `blockNumber` and
+// `logIndex` on `RateSnapshot` is in production. Until then, an older indexer
+// rejects the fields, so the tie between rates of one timestamp is not broken.
+async function fetchRateBound(params: RateBoundParams) {
+  try {
+    return await queryRateBound({ ...params, withBlockOrder: true });
+  } catch (error) {
+    if (
+      error instanceof graphql.UpstreamGraphQLError &&
+      /blockNumber|logIndex/.test(error.message)
+    ) {
+      return queryRateBound({ ...params, withBlockOrder: false });
+    }
+    throw error;
+  }
 }
 
 const toRatePoint = (row: RateSnapshotRow) => ({

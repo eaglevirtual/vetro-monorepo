@@ -25,7 +25,7 @@ The `Request` entity (see `schema.graphql`) has:
 Two more entities support the FMV cost basis of share tokens that a wallet gets without a deposit (see `schema.graphql`):
 
 - **`ShareTransfer`**: wallet-to-wallet share OFT transfers on Hemi. The handler skips mints, burns, and the transfers to and from the Router.
-- **`RateSnapshot`**: the share-to-asset rate (`rateNumerator`/`rateDenominator`) of each processed deposit and redeem. It gives an approximate vault `convertToAssets` value at a past timestamp, without a read on the other chain.
+- **`RateSnapshot`**: the share-to-asset rate (`rateNumerator`/`rateDenominator`) of each processed deposit and redeem, with its `blockNumber` and `logIndex` to order rates that share a timestamp. It gives an approximate vault `convertToAssets` value at a past timestamp, without a read on the other chain.
 
 ### `initiator`
 

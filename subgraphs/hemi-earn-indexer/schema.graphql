@@ -67,7 +67,9 @@ type ShareTransfer {
 # NOT the underlying asset's unit; `asset` is only the timeline grouping key.
 type RateSnapshot {
   asset: String! @index
+  blockNumber: BigInt!
   id: ID!
+  logIndex: Int!
   rateDenominator: BigInt!
   rateNumerator: BigInt!
   timestamp: BigInt!

@@ -27,6 +27,8 @@ const shareB = "0x00000000000000000000000000000000000000d2";
 
 type RateRow = {
   asset: string;
+  blockNumber?: string;
+  logIndex?: number;
   rateDenominator: string;
   rateNumerator: string;
   timestamp: string;
@@ -91,16 +93,69 @@ const transfer = ({
   value: string;
 }) => ({ from, share, timestamp, to, value });
 
+function rateBound({
+  query,
+  rateError,
+  rates,
+  rejectBlockOrder,
+  variables,
+}: {
+  query: string;
+  rateError?: Error;
+  rates: RateRow[];
+  rejectBlockOrder: boolean;
+  variables?: Record<string, unknown>;
+}) {
+  if (rateError) {
+    throw rateError;
+  }
+  if (rejectBlockOrder && query.includes("blockNumber")) {
+    throw new graphql.UpstreamGraphQLError(
+      "field 'blockNumber' not found in type: 'RateSnapshot_order_by'",
+    );
+  }
+  const rateAssets = variables?.assets as string[];
+  const below = query.includes("_lte");
+  const timestamp = BigInt(String(variables?.timestamp));
+  const matches = rates
+    .filter(
+      (rate) =>
+        rateAssets.includes(rate.asset) &&
+        (below
+          ? BigInt(rate.timestamp) <= timestamp
+          : BigInt(rate.timestamp) >= timestamp),
+    )
+    .sort(function (a, b) {
+      const orderBy = query.matchAll(
+        /\{\s*(timestamp|blockNumber|logIndex):\s*(asc|desc)\s*\}/g,
+      );
+      for (const [, field, direction] of orderBy) {
+        const key = field as "timestamp" | "blockNumber" | "logIndex";
+        const difference = Number(BigInt(a[key] ?? 0) - BigInt(b[key] ?? 0));
+        if (difference !== 0) {
+          return direction === "asc" ? difference : -difference;
+        }
+      }
+      return 0;
+    });
+  const rate = matches[0];
+  return { RateSnapshot: rate ? [rate] : [] };
+}
+
 function configure({
   assets = [],
+  rateError,
   rates = [],
+  rejectBlockOrder = false,
   rejectSharesMinted = false,
   requests = [],
   shareByAsset = {},
   transfers = [],
 }: {
   assets?: string[];
+  rateError?: Error;
   rates?: RateRow[];
+  rejectBlockOrder?: boolean;
   rejectSharesMinted?: boolean;
   requests?: unknown[];
   shareByAsset?: Record<string, string>;
@@ -128,20 +183,13 @@ function configure({
       return { RateSnapshot: assets.map((asset) => ({ asset })) };
     }
     if (query.includes("GetRateBound")) {
-      const rateAssets = variables?.assets as string[];
-      const below = query.includes("_lte");
-      const timestamp = BigInt(String(variables?.timestamp));
-      const matches = rates
-        .filter(
-          (rate) =>
-            rateAssets.includes(rate.asset) &&
-            (below
-              ? BigInt(rate.timestamp) <= timestamp
-              : BigInt(rate.timestamp) >= timestamp),
-        )
-        .sort((a, b) => Number(BigInt(a.timestamp) - BigInt(b.timestamp)));
-      const rate = below ? matches.at(-1) : matches[0];
-      return { RateSnapshot: rate ? [rate] : [] };
+      return rateBound({
+        query,
+        rateError,
+        rates,
+        rejectBlockOrder,
+        variables,
+      });
     }
     throw new Error(`Unexpected query: ${query}`);
   });
@@ -199,6 +247,110 @@ describe("hemi-earn/cost-basis/getCostBasis", function () {
 
     expect(result).toEqual({ [checksumAddress(shareA as Address)]: "10.5" });
     expect(queriedWith("GetEarnAssets")).toBe(true);
+  });
+
+  it.each([
+    { bound: "_lte", expected: "30", timestamp: "1001" },
+    { bound: "_gte", expected: "10", timestamp: "999" },
+  ])(
+    "uses execution order for the $bound rate bound",
+    async function ({ expected, timestamp }) {
+      configure({
+        assets: [assetA],
+        rates: [
+          { blockNumber: "20", logIndex: 5, rateNumerator: "200" },
+          { blockNumber: "20", logIndex: 9, rateNumerator: "300" },
+          { blockNumber: "20", logIndex: 3, rateNumerator: "150" },
+          { blockNumber: "19", logIndex: 99, rateNumerator: "100" },
+          { blockNumber: "19", logIndex: 100, rateNumerator: "125" },
+        ].map((rate) => ({
+          ...rate,
+          asset: assetA,
+          rateDenominator: "100",
+          timestamp: "1000",
+        })),
+        shareByAsset: { [assetA]: shareA },
+        transfers: [
+          transfer({
+            from: other,
+            share: shareA,
+            timestamp,
+            to: account,
+            value: "10",
+          }),
+        ],
+      });
+
+      await expect(
+        getCostBasis({ address: account, indexer, rpcUrl }),
+      ).resolves.toEqual({ [checksumAddress(shareA as Address)]: expected });
+    },
+  );
+
+  it("does not retry rate bounds after a non-field upstream error", async function () {
+    const error = new graphql.UpstreamGraphQLError("connection refused");
+    configure({
+      assets: [assetA],
+      rateError: error,
+      shareByAsset: { [assetA]: shareA },
+      transfers: [
+        transfer({
+          from: other,
+          share: shareA,
+          timestamp: "1000",
+          to: account,
+          value: "10",
+        }),
+      ],
+    });
+
+    await expect(
+      getCostBasis({ address: account, indexer, rpcUrl }),
+    ).rejects.toBe(error);
+    const rateQueries = vi
+      .mocked(graphql.runQuery)
+      .mock.calls.filter(([{ query }]) => query.includes("GetRateBound"));
+    expect(rateQueries).toHaveLength(2);
+    expect(
+      rateQueries.every(([{ query }]) => query.includes("blockNumber")),
+    ).toBe(true);
+  });
+
+  it("prices a transfer in without the block order when the indexer does not know it", async function () {
+    configure({
+      assets: [assetA],
+      rates: [
+        {
+          asset: assetA,
+          rateDenominator: "100",
+          rateNumerator: "105",
+          timestamp: "1000",
+        },
+      ],
+      rejectBlockOrder: true,
+      shareByAsset: { [assetA]: shareA },
+      transfers: [
+        transfer({
+          from: other,
+          share: shareA,
+          timestamp: "1000",
+          to: account,
+          value: "10",
+        }),
+      ],
+    });
+
+    const result = await getCostBasis({ address: account, indexer, rpcUrl });
+
+    expect(result).toEqual({ [checksumAddress(shareA as Address)]: "10.5" });
+    const rateQueries = vi
+      .mocked(graphql.runQuery)
+      .mock.calls.filter(([{ query }]) => query.includes("GetRateBound"));
+    // Both bounds try the block order first, then retry without it
+    expect(rateQueries).toHaveLength(4);
+    expect(
+      rateQueries.filter(([{ query }]) => query.includes("blockNumber")),
+    ).toHaveLength(2);
   });
 
   it("drops a share after a full redeem", async function () {

@@ -102,16 +102,20 @@ const upsertRequest = async function ({
 // denominator yields no point. `id` is per-log (append-only) so a re-processed
 // request adds a point rather than overwriting the earlier one.
 const recordRate = async function ({
+  blockNumber,
   context,
   denominator,
   id,
+  logIndex,
   numerator,
   requestId,
   timestamp,
 }: {
+  blockNumber: bigint;
   context: EvmOnEventContext;
   denominator: bigint;
   id: string;
+  logIndex: number;
   numerator: bigint;
   requestId: bigint;
   timestamp: bigint;
@@ -120,7 +124,9 @@ const recordRate = async function ({
   if (!request?.asset || denominator <= 0n) return;
   context.RateSnapshot.set({
     asset: request.asset,
+    blockNumber,
     id,
+    logIndex,
     rateDenominator: denominator,
     rateNumerator: numerator,
     timestamp,
@@ -340,9 +346,11 @@ indexer.onEvent(
       requestId: event.params.requestId,
     });
     await recordRate({
+      blockNumber: BigInt(event.block.number),
       context,
       denominator: event.params.shares,
       id: `${event.transaction.hash}-${event.logIndex}`,
+      logIndex: event.logIndex,
       numerator: event.params.staked,
       requestId: event.params.requestId,
       timestamp: BigInt(event.block.timestamp),
@@ -381,9 +389,11 @@ indexer.onEvent(
       requestId: event.params.requestId,
     });
     await recordRate({
+      blockNumber: BigInt(event.block.number),
       context,
       denominator: event.params.shares,
       id: `${event.transaction.hash}-${event.logIndex}`,
+      logIndex: event.logIndex,
       numerator: event.params.unstaked,
       requestId: event.params.requestId,
       timestamp: BigInt(event.block.timestamp),
