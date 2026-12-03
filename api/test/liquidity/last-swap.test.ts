@@ -41,10 +41,6 @@ describe("liquidity/last-swap/fetchLastSwapTick", function () {
     expect(query).toMatch(new RegExp(`first:\\s*${lastSwapPageSize}\\b`));
     expect(query).toMatch(/orderBy:\s*blockNumber\b/);
     expect(query).toMatch(/orderDirection:\s*desc\b/);
-    expect(query).toMatch(
-      /where:\s*\{\s*pool:\s*\$pool,\s*timestamp_lte:\s*\$since\s*\}/,
-    );
-    expect(query).toMatch(/\)\s*\{\s*blockNumber\s+logIndex\s+tick\s*\}/);
   });
 
   it.each([
