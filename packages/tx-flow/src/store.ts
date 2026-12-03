@@ -234,7 +234,6 @@ export const createFlowStore = function <
         Types["results"]
       >;
       const flowId = crypto.randomUUID();
-      const locked = lock(flowId);
       const flow = engine.start(definition, {
         chainId,
         clients,
@@ -242,6 +241,7 @@ export const createFlowStore = function <
         from,
         input,
       });
+      const locked = lock(flowId);
       track({ flow: flow as unknown as EngineFlow, flowId, meta });
       void locked.then(function (release) {
         if (release) {

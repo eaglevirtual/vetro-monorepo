@@ -23,6 +23,7 @@ type FakeFlow = EngineFlow & {
 const created = vi.hoisted(() => ({
   flows: [] as FakeFlow[],
   resumeError: undefined as Error | undefined,
+  startError: undefined as Error | undefined,
 }));
 
 const createFakeFlow = function (initial: FlowSnapshot): FakeFlow {
@@ -64,7 +65,7 @@ vi.mock("../src/engine.ts", () => ({
       }
       return createFakeFlow(snapshot);
     },
-    start: (
+    start(
       _definition: unknown,
       {
         clients,
@@ -75,12 +76,16 @@ vi.mock("../src/engine.ts", () => ({
         flowId: string;
         input: unknown;
       },
-    ) =>
-      createFakeFlow({
+    ) {
+      if (created.startError) {
+        throw created.startError;
+      }
+      return createFakeFlow({
         ...createSnapshot({ initial: "send", input }),
         account: Object.values(clients.wallet)[0]!.account.address,
         flowId,
-      }),
+      });
+    },
   },
 }));
 
@@ -118,6 +123,7 @@ beforeEach(function () {
   vi.stubGlobal("navigator", {});
   created.flows.length = 0;
   created.resumeError = undefined;
+  created.startError = undefined;
   ({ storage } = createStorage());
 });
 
@@ -343,6 +349,14 @@ describe("createFlowStore with Web Locks", function () {
     store.remove(flowId);
     await vi.waitFor(() => expect(released).toEqual([`${key}:${flowId}`]));
     expect(held.has(`${key}:${flowId}`)).toBe(false);
+  });
+
+  it("asks for no lock when the start throws", function () {
+    const requested = vi.fn();
+    vi.stubGlobal("navigator", { locks: { request: requested } });
+    created.startError = new Error("No input");
+    expect(() => startIn(createStore(storage))).toThrow("No input");
+    expect(requested).not.toHaveBeenCalled();
   });
 
   it("does not resume a flow when the lock fails", async function () {
