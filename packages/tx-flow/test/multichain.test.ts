@@ -218,6 +218,48 @@ describe("steps on other chains", function () {
     expect(flow.getSnapshot().chainId).toBe(foundry.id);
   });
 
+  it("does not switch the chain when the flow is abandoned while it reads the wallet chain", async function () {
+    let resolveChainId: (chainId: string) => void = () => undefined;
+    const request = vi.fn(function ({ method }: { method: string }) {
+      if (method === "eth_chainId") {
+        return new Promise<string>(function (resolve) {
+          resolveChainId = resolve;
+        });
+      }
+      return Promise.resolve(null);
+    });
+    const flow = engine.start(
+      defineFlow({
+        initial: "terms",
+        steps: { terms: { kind: "sign", sign: async () => signature } },
+        type: "abandon-on-chain-read",
+        validate,
+      }),
+      {
+        clients: {
+          public: { [foundry.id]: createPublic(foundry) },
+          wallet: {
+            [foundry.id]: createWalletClient({
+              account,
+              chain: foundry,
+              transport: custom({ request }, { retryCount: 0 }),
+            }),
+          },
+        },
+        flowId: "f",
+        input: { destination: foundry.id },
+      },
+    );
+    const methods = () => request.mock.calls.map(([args]) => args.method);
+    await vi.waitFor(() => expect(methods()).toContain("eth_chainId"), {
+      interval: 5,
+    });
+    expect(flow.send({ type: "abandon" })).toBe(true);
+    resolveChainId(toHex(mainnet.id));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(methods()).not.toContain("wallet_switchEthereumChain");
+  });
+
   it("throws at start when a step uses a chain that has no public client", function () {
     expect(() =>
       engine.start(definition, {
