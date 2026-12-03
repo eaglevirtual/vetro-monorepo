@@ -3,7 +3,7 @@ import { type Address, type Hash, zeroAddress } from "viem";
 import { mainnet } from "viem/chains";
 import { describe, expect, it } from "vitest";
 
-import { selectMarket } from "../src/lib/markets.ts";
+import { selectMarket, selectMarketToken } from "../src/lib/markets.ts";
 
 const mainnetToken = function (symbol: string) {
   const { address, decimals } = knownTokens.find(
@@ -113,6 +113,49 @@ describe("selectMarket", function () {
       }),
     ).toThrow(
       `Ambiguous market "vetBTC/VUSD": it matches the market ids ${vetBtcVusd.marketId}, ${vetBtcVusdDuplicate.marketId}. Pass one of them as --market`,
+    );
+  });
+});
+
+describe("selectMarketToken", function () {
+  it("selects a collateral token by symbol", function () {
+    expect(selectMarketToken({ markets, value: "WETH" })).toBe(weth);
+  });
+
+  it("selects a loan token by lowercase address", function () {
+    expect(
+      selectMarketToken({ markets, value: vetBtc.address.toLowerCase() }),
+    ).toBe(vetBtc);
+  });
+
+  it("selects a token by a mixed-case symbol", function () {
+    expect(selectMarketToken({ markets, value: "vUsD" })).toBe(vusd);
+  });
+
+  it("selects a token that is in more than one market once", function () {
+    const vetBtcVusdCopy = { ...vetBtcVusd, loanToken: { ...vusd } };
+    expect(
+      selectMarketToken({ markets: [wethVusd, vetBtcVusdCopy], value: "VUSD" }),
+    ).toEqual(vusd);
+  });
+
+  it("throws with each enabled market token once when no token matches", function () {
+    expect(() => selectMarketToken({ markets, value: "USDC" })).toThrow(
+      `Not a token of an enabled market: "USDC". Enabled market tokens: WETH (${weth.address}), VUSD (${vusd.address}), vetBTC (${vetBtc.address})`,
+    );
+  });
+
+  it("throws with the addresses when a symbol matches more than one token", function () {
+    const otherWeth = { ...weth, address: `0x${"c".repeat(40)}` as Address };
+    const otherWethVusd = createMarket({
+      collateralToken: otherWeth,
+      loanToken: vusd,
+      marketId: `0x${"3".repeat(64)}`,
+    });
+    expect(() =>
+      selectMarketToken({ markets: [wethVusd, otherWethVusd], value: "weth" }),
+    ).toThrow(
+      `Ambiguous token "weth": it matches the addresses ${weth.address}, ${otherWeth.address}. Pass one of them as --token`,
     );
   });
 });

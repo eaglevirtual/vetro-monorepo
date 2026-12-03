@@ -92,3 +92,40 @@ export async function resolveMarket({
   }
   return selectMarket({ markets: await readMarkets(client), selector });
 }
+
+export function selectMarketToken({
+  markets,
+  value,
+}: {
+  markets: Market[];
+  value: string;
+}) {
+  const tokens = markets
+    .flatMap((market) => [market.collateralToken, market.loanToken])
+    .filter(
+      (token, index, all) =>
+        all.findIndex((other) =>
+          isAddressEqual(other.address, token.address),
+        ) === index,
+    );
+  const matches = tokens.filter((token) => isTokenMatch({ token, value }));
+  if (matches.length === 0) {
+    throw new Error(
+      `Not a token of an enabled market: "${value}". Enabled market tokens: ${tokens.map((token) => `${token.symbol} (${token.address})`).join(", ")}`,
+    );
+  }
+  if (matches.length > 1) {
+    throw new Error(
+      `Ambiguous token "${value}": it matches the addresses ${matches.map((token) => token.address).join(", ")}. Pass one of them as --token`,
+    );
+  }
+  return matches[0];
+}
+
+export const resolveMarketToken = async ({
+  client,
+  value,
+}: {
+  client: Client;
+  value: string;
+}) => selectMarketToken({ markets: await readMarkets(client), value });

@@ -1,14 +1,6 @@
 import { TEST_ADDRESS } from "@hemilabs/anvil-fork-setup/utils";
 import { sVetBtcAddress, sVusdAddress } from "@vetro-protocol/core";
-import {
-  type Address,
-  type Hex,
-  decodeFunctionData,
-  erc20Abi,
-  isAddressEqual,
-  numberToHex,
-  parseUnits,
-} from "viem";
+import { type Hex, isAddressEqual, numberToHex, parseUnits } from "viem";
 import { getChainId, revert, snapshot } from "viem/actions";
 import { allowance } from "viem-erc20/actions";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
@@ -16,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import {
   type TransactionRequest,
   createClients,
+  decodeApprove,
   fundTestAccount,
   runCli,
   runCliRaw,
@@ -39,16 +32,6 @@ describe("variable-yield approve", function () {
     "--rpc-url",
     rpcUrl,
   ];
-
-  const decodeApprove = function (request: TransactionRequest) {
-    const { args, functionName } = decodeFunctionData({
-      abi: erc20Abi,
-      data: request.data,
-    });
-    expect(functionName).toBe("approve");
-    const [spender, amount] = args as [Address, bigint];
-    return { amount, spender };
-  };
 
   const readVusdAllowance = () =>
     allowance(publicClient, {
