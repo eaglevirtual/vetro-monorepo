@@ -201,6 +201,53 @@ describe("cancelWithdraw", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
+  it("should emit 'cancel-withdraw-failed' when the transaction fails", async function () {
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockRejectedValue(
+      new Error("Transaction failed"),
+    );
+
+    const { emitter, promise } = cancelWithdraw(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailed = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("cancel-withdraw-failed", onFailed);
+    emitter.on("cancel-withdraw-settled", onSettled);
+
+    await promise;
+
+    expect(onFailed).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("should emit 'unexpected-error' when cancel withdraw throws", async function () {
+    vi.mocked(writeContract).mockImplementation(function () {
+      throw new Error("Unexpected error");
+    });
+
+    const { emitter, promise } = cancelWithdraw(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUnexpectedError = vi.fn();
+    const onSettled = vi.fn();
+
+    emitter.on("unexpected-error", onUnexpectedError);
+    emitter.on("cancel-withdraw-settled", onSettled);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+    );
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
   it("should emit 'cancel-withdraw-transaction-reverted' when transaction reverts", async function () {
     const receipt = {
       status: "reverted",
