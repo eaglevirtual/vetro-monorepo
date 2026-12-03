@@ -134,6 +134,39 @@ describe("engine without a chain", function () {
     expect(disposed).toHaveBeenCalledOnce();
   });
 
+  it("rejects a waitForOutcome that starts after the flow is disposed", async function () {
+    const flow = start(
+      defineFlow({
+        initial: "a",
+        steps: {
+          a: { kind: "tx", send: () => new Promise<never>(() => undefined) },
+        },
+        type: "t",
+        validate,
+      }),
+    );
+    await waitForStep(flow, "signing");
+    flow.dispose();
+    expect(flow.getSnapshot().status).toBe("running");
+    await expect(waitForOutcome(flow)).rejects.toThrow(FlowDisposedError);
+  });
+
+  it("does not call a late flow-disposed listener that is removed before the microtask", async function () {
+    const flow = start(
+      defineFlow({
+        initial: "a",
+        steps: { a: skippedStep },
+        type: "t",
+        validate,
+      }),
+    );
+    flow.dispose();
+    const late = vi.fn();
+    flow.on("flow-disposed", late).off("flow-disposed", late);
+    await Promise.resolve();
+    expect(late).not.toHaveBeenCalled();
+  });
+
   it.each([
     [
       "send",

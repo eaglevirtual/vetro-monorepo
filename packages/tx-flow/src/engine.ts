@@ -510,7 +510,17 @@ const run = function ({
       return flow;
     },
     on(event, listener) {
-      emitter.on(event, guarded(listener));
+      const guard = guarded(listener);
+      emitter.on(event, guard);
+      // A listener that comes after dispose still learns that the flow is
+      // disposed, because flow-disposed is emitted one time only.
+      if (disposed && event === "flow-disposed") {
+        queueMicrotask(function () {
+          if (emitter.listeners(event).includes(guard)) {
+            guard();
+          }
+        });
+      }
       return flow;
     },
     send: (command) =>
