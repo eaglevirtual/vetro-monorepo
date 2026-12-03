@@ -561,6 +561,118 @@ describe("requestRedeem", function () {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
+  it("emits 'withdraw-failed-validation' when the balance no longer covers the refreshed fee after the approval", async function () {
+    const approvalReceipt = { status: "success" } as TransactionReceipt;
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.shares);
+    vi.mocked(quoteRedeem).mockResolvedValueOnce(7n).mockResolvedValueOnce(9n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(getBalance).mockResolvedValueOnce(7n).mockResolvedValueOnce(8n);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValueOnce(approvalReceipt);
+
+    const { emitter, promise } = requestRedeem(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onFailedValidation = vi.fn();
+    const onSettled = vi.fn();
+    emitter.on("withdraw-failed-validation", onFailedValidation);
+    emitter.on("withdraw-settled", onSettled);
+
+    await promise;
+
+    expect(getBalance).toHaveBeenCalledTimes(2);
+    expect(onFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "insufficient balance for fee",
+    );
+    expect(writeContract).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
+  it("sends the request when the balance equals the refreshed fee after the approval", async function () {
+    const approvalReceipt = { status: "success" } as TransactionReceipt;
+    const withdrawReceipt = { status: "success" } as TransactionReceipt;
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.shares);
+    vi.mocked(quoteRedeem).mockResolvedValueOnce(7n).mockResolvedValueOnce(9n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(getBalance).mockResolvedValueOnce(7n).mockResolvedValueOnce(9n);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt)
+      .mockResolvedValueOnce(approvalReceipt)
+      .mockResolvedValueOnce(withdrawReceipt);
+
+    const { promise } = requestRedeem(mockWalletClient, validParameters);
+
+    await promise;
+
+    expect(writeContract).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      expect.objectContaining({ value: 9n }),
+    );
+  });
+
+  it("emits 'user-signed-approval' with the approval hash before waiting for its receipt", async function () {
+    const approvalHash =
+      "0x00000000000000000000000000000000000000000000000000000000000000a1";
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.shares);
+    vi.mocked(quoteRedeem).mockResolvedValue(0n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(approvalHash);
+    vi.mocked(waitForTransactionReceipt).mockRejectedValueOnce(
+      new Error("receipt error"),
+    );
+
+    const { emitter, promise } = requestRedeem(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onUserSignedApproval = vi.fn();
+    emitter.on("user-signed-approval", onUserSignedApproval);
+
+    await promise;
+
+    expect(onUserSignedApproval).toHaveBeenCalledExactlyOnceWith(approvalHash);
+    expect(waitForTransactionReceipt).toHaveBeenCalledExactlyOnceWith(
+      mockWalletClient,
+      { hash: approvalHash },
+    );
+  });
+
+  it("emits 'approve-transaction-reverted' and sends nothing when the approval reverts", async function () {
+    const approvalReceipt = { status: "reverted" } as TransactionReceipt;
+
+    vi.mocked(balanceOf).mockResolvedValue(validParameters.shares);
+    vi.mocked(quoteRedeem).mockResolvedValue(0n);
+    vi.mocked(allowance).mockResolvedValue(0n);
+    vi.mocked(approve).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue(approvalReceipt);
+
+    const { emitter, promise } = requestRedeem(
+      mockWalletClient,
+      validParameters,
+    );
+
+    const onApproveReverted = vi.fn();
+    const onPreWithdraw = vi.fn();
+    const onSettled = vi.fn();
+    emitter.on("approve-transaction-reverted", onApproveReverted);
+    emitter.on("pre-withdraw", onPreWithdraw);
+    emitter.on("withdraw-settled", onSettled);
+
+    await promise;
+
+    expect(onApproveReverted).toHaveBeenCalledExactlyOnceWith(approvalReceipt);
+    expect(onPreWithdraw).not.toHaveBeenCalled();
+    expect(writeContract).not.toHaveBeenCalled();
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
   it("emits 'user-signing-approval-error' when the approval signing fails", async function () {
     const error = new Error("user rejected");
 

@@ -59,7 +59,7 @@ type SettlementEvents = {
 
 export type ClaimDepositEvents = CommonEvents & SettlementEvents;
 export type ClaimRedeemEvents = CommonEvents & SettlementEvents;
-export type ClaimUnstakeEvents = CommonEvents & SettlementEvents;
+export type ClaimUnstakeEvents = CommonEvents & QuoteEvents & SettlementEvents;
 export type RecoverDepositEvents = CommonEvents & SettlementEvents;
 export type RecoverRedeemEvents = CommonEvents & SettlementEvents;
 // Router.cancel only emits CancellationRequested; the keeper's Agent.cancel then
@@ -68,8 +68,9 @@ export type RecoverRedeemEvents = CommonEvents & SettlementEvents;
 export type CancelRedeemEvents = CommonEvents & SettlementEvents;
 // Agent-side writes on Ethereum: retry re-runs a failed request; cancel returns
 // the original tokens for a failed OR in-cooldown one (≠ Router-side cancelRedeem).
-export type CancelRequestEvents = CommonEvents & SettlementEvents;
-export type RetryRequestEvents = CommonEvents & SettlementEvents;
+// Each quotes the LayerZero fee of the send it triggers, as the Router writes do.
+export type CancelRequestEvents = CommonEvents & QuoteEvents & SettlementEvents;
+export type RetryRequestEvents = CommonEvents & QuoteEvents & SettlementEvents;
 
 // Mirrors the on-chain `Kind` enum from Router.sol (DEPOSIT = 0, REDEEM = 1).
 export type RequestKind = 0 | 1;

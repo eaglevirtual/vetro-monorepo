@@ -1,7 +1,14 @@
 import { isAddressValid } from "@vetro-protocol/core";
 import { EventEmitter } from "events";
 import { toPromiseEvent } from "to-promise-event";
-import type { Address, TransactionReceipt, WalletClient } from "viem";
+import {
+  type Address,
+  type Client,
+  type TransactionReceipt,
+  type WalletClient,
+  isAddressEqual,
+  zeroAddress,
+} from "viem";
 import {
   getBalance,
   waitForTransactionReceipt,
@@ -10,16 +17,72 @@ import {
 
 import { hemiEarnAgentAbi } from "../../abi/hemiEarnAgentAbi.ts";
 import type { RetryRequestEvents } from "../../types.ts";
+import { decodeRequestMessage, resolveTopUp } from "../../utils.ts";
+import { getFailedRequest } from "../public/getFailedRequest.ts";
+import { quoteDepositFulfillment } from "../public/quoteDepositFulfillment.ts";
+import { quoteRedeemFulfillment } from "../public/quoteRedeemFulfillment.ts";
+import { resolveIsInstant } from "../public/resolveIsInstant.ts";
+
+// Agent.retry runs the request again, and a successful run sends tokens back to Hemi:
+// the shares for a deposit, the assets for an instant redeem. A cooldown redeem only
+// stores an unstake request, so it sends nothing and needs no quote.
+const readRetryRequest = async function ({
+  address,
+  client,
+  requestId,
+}: {
+  address: Address;
+  client: Client;
+  requestId: bigint;
+}) {
+  const failedRequest = await getFailedRequest(client, { address, requestId });
+
+  if (isAddressEqual(failedRequest.tokenIn, zeroAddress)) {
+    return undefined;
+  }
+
+  const request = decodeRequestMessage(failedRequest.msg);
+  const { nativeFee: storedFee, tokenIn } = failedRequest;
+
+  const quoteShare = (remoteShare: Address) => () =>
+    quoteDepositFulfillment(client, { address, remoteShare });
+
+  if (request.kind === "deposit") {
+    return { quote: quoteShare(request.remoteShare), storedFee };
+  }
+
+  // The Agent decides from the live vault state, not from the stored flag. On a
+  // mismatch it cancels the request and sends the shares (tokenIn) back.
+  const isInstant = await resolveIsInstant(client, {
+    address: tokenIn,
+    caller: request.caller,
+  });
+
+  if (isInstant !== request.isInstant) {
+    return { quote: quoteShare(tokenIn), storedFee };
+  }
+
+  if (isInstant) {
+    return {
+      quote: () =>
+        quoteRedeemFulfillment(client, {
+          address,
+          remoteAsset: request.tokenOut,
+        }),
+      storedFee,
+    };
+  }
+
+  return { quote: undefined, storedFee };
+};
 
 const runRetryRequest = (
   walletClient: WalletClient,
   {
     address,
-    nativeFee = 0n,
     requestId,
   }: {
     address: Address;
-    nativeFee?: bigint;
     requestId: bigint;
   },
 ) =>
@@ -49,11 +112,49 @@ const runRetryRequest = (
         return;
       }
 
-      if (nativeFee > 0n) {
+      const retryRequestData = await readRetryRequest({
+        address,
+        client: walletClient,
+        requestId,
+      }).catch(() => null);
+
+      if (retryRequestData === null) {
+        emitter.emit("tx-failed-validation", "failed to read the request");
+        return;
+      }
+
+      if (!retryRequestData) {
+        emitter.emit("tx-failed-validation", "request not found");
+        return;
+      }
+
+      let value = 0n;
+
+      if (retryRequestData.quote) {
+        // The Agent adds msg.value to the fee stored with the request, so the call
+        // reverts when the fee rose above it and nothing tops it up.
+        emitter.emit("pre-quote");
+        const quotedFee = await retryRequestData
+          .quote()
+          .catch((error: Error) => error);
+
+        if (quotedFee instanceof Error) {
+          emitter.emit("quote-failed", quotedFee);
+          return;
+        }
+        emitter.emit("quote-succeeded", quotedFee);
+
+        value = resolveTopUp({
+          quote: quotedFee,
+          storedFee: retryRequestData.storedFee,
+        });
+      }
+
+      if (value > 0n) {
         const balance = await getBalance(walletClient, {
           address: account.address,
         });
-        if (balance < nativeFee) {
+        if (balance < value) {
           emitter.emit("tx-failed-validation", "insufficient balance for fee");
           return;
         }
@@ -68,7 +169,7 @@ const runRetryRequest = (
         args: [requestId],
         chain,
         functionName: "retry",
-        value: nativeFee,
+        value,
       }).catch(function (error: Error) {
         emitter.emit("user-signing-tx-error", error);
       });

@@ -1,25 +1,106 @@
 import { isAddressValid } from "@vetro-protocol/core";
 import { EventEmitter } from "events";
 import { toPromiseEvent } from "to-promise-event";
-import type { Address, TransactionReceipt, WalletClient } from "viem";
+import {
+  type Address,
+  type Client,
+  type TransactionReceipt,
+  type WalletClient,
+  isAddressEqual,
+  zeroAddress,
+} from "viem";
 import {
   getBalance,
+  readContract,
   waitForTransactionReceipt,
   writeContract,
 } from "viem/actions";
 
 import { hemiEarnAgentAbi } from "../../abi/hemiEarnAgentAbi.ts";
 import type { CancelRequestEvents } from "../../types.ts";
+import { decodeRequestMessage, resolveTopUp } from "../../utils.ts";
+import { getFailedRequest } from "../public/getFailedRequest.ts";
+import { getUnstakeRequest } from "../public/getUnstakeRequest.ts";
+import { quoteDepositFulfillment } from "../public/quoteDepositFulfillment.ts";
+import { quoteRedeemFulfillment } from "../public/quoteRedeemFulfillment.ts";
+
+// Agent.cancel sends back the tokens of a failed request (tokenIn) or, for a request
+// in cooldown, the unstaked shares; each one stores the fee that the send starts from
+// and the operator allowed to cancel it.
+const readCancelRequest = async function ({
+  address,
+  client,
+  requestId,
+}: {
+  address: Address;
+  client: Client;
+  requestId: bigint;
+}) {
+  const failedRequest = await getFailedRequest(client, { address, requestId });
+
+  if (!isAddressEqual(failedRequest.tokenIn, zeroAddress)) {
+    return {
+      operator: decodeRequestMessage(failedRequest.msg).operator,
+      quote: () =>
+        quoteRedeemFulfillment(client, {
+          address,
+          remoteAsset: failedRequest.tokenIn,
+        }),
+      storedFee: failedRequest.nativeFee,
+    };
+  }
+
+  const unstakeRequest = await getUnstakeRequest(client, {
+    address,
+    requestId,
+  });
+
+  if (!isAddressEqual(unstakeRequest.share, zeroAddress)) {
+    return {
+      operator: unstakeRequest.operator,
+      quote: () =>
+        quoteDepositFulfillment(client, {
+          address,
+          remoteShare: unstakeRequest.share,
+        }),
+      storedFee: unstakeRequest.nativeFee,
+    };
+  }
+
+  return undefined;
+};
+
+// The Agent reverts with InvalidSender unless the caller is the operator or a keeper.
+const canCancel = async function ({
+  address,
+  caller,
+  client,
+  operator,
+}: {
+  address: Address;
+  caller: Address;
+  client: Client;
+  operator: Address;
+}) {
+  if (isAddressEqual(caller, operator)) {
+    return true;
+  }
+
+  return readContract(client, {
+    abi: hemiEarnAgentAbi,
+    address,
+    args: [caller],
+    functionName: "isKeeper",
+  });
+};
 
 const runCancelRequest = (
   walletClient: WalletClient,
   {
     address,
-    nativeFee = 0n,
     requestId,
   }: {
     address: Address;
-    nativeFee?: bigint;
     requestId: bigint;
   },
 ) =>
@@ -49,11 +130,65 @@ const runCancelRequest = (
         return;
       }
 
-      if (nativeFee > 0n) {
+      const cancelRequestData = await readCancelRequest({
+        address,
+        client: walletClient,
+        requestId,
+      }).catch(() => null);
+
+      if (cancelRequestData === null) {
+        emitter.emit("tx-failed-validation", "failed to read the request");
+        return;
+      }
+
+      if (!cancelRequestData) {
+        emitter.emit("tx-failed-validation", "request not found");
+        return;
+      }
+
+      const isAllowed = await canCancel({
+        address,
+        caller: account.address,
+        client: walletClient,
+        operator: cancelRequestData.operator,
+      }).catch(() => null);
+
+      if (isAllowed === null) {
+        emitter.emit("tx-failed-validation", "failed to read the request");
+        return;
+      }
+
+      if (!isAllowed) {
+        emitter.emit(
+          "tx-failed-validation",
+          "caller is not the request operator or a keeper",
+        );
+        return;
+      }
+
+      // The Agent adds msg.value to the fee stored with the request, so the call
+      // reverts when the fee rose above it and nothing tops it up.
+      emitter.emit("pre-quote");
+      const quotedFee = await cancelRequestData
+        .quote()
+        .catch((error: Error) => error);
+
+      if (quotedFee instanceof Error) {
+        emitter.emit("quote-failed", quotedFee);
+        return;
+      }
+      emitter.emit("quote-succeeded", quotedFee);
+
+      const value = resolveTopUp({
+        quote: quotedFee,
+        storedFee: cancelRequestData.storedFee,
+      });
+
+      if (value > 0n) {
         const balance = await getBalance(walletClient, {
           address: account.address,
         });
-        if (balance < nativeFee) {
+        if (balance < value) {
           emitter.emit("tx-failed-validation", "insufficient balance for fee");
           return;
         }
@@ -68,7 +203,7 @@ const runCancelRequest = (
         args: [requestId],
         chain,
         functionName: "cancel",
-        value: nativeFee,
+        value,
       }).catch(function (error: Error) {
         emitter.emit("user-signing-tx-error", error);
       });
