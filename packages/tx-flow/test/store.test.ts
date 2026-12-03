@@ -3,6 +3,7 @@ import type { Client } from "viem";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FlowError } from "../src/errors.ts";
+import { waitForOutcome } from "../src/outcome.ts";
 import type { FlowStorage } from "../src/records.ts";
 import { createFlowStore } from "../src/store.ts";
 import type {
@@ -31,7 +32,7 @@ const createFakeFlow = function (initial: FlowSnapshot): FakeFlow {
   const flow: FakeFlow = {
     can: () => true,
     crash: (error) => emitter.emit("unexpected-error", error),
-    dispose: vi.fn(),
+    dispose: vi.fn(() => emitter.emit("flow-disposed")),
     getSnapshot: () => snapshot,
     off(event, listener) {
       emitter.off(String(event), plain(listener));
@@ -274,6 +275,15 @@ describe("createFlowStore with a flow that crashed", function () {
     );
     await vi.waitFor(() => expect(store.get(flowId)).toBeUndefined());
     expect(storage.getItem(savedKey)).not.toContain(flowId);
+  });
+
+  it("rejects waitForOutcome with the error, not with FlowDisposedError", async function () {
+    const store = createStore(storage);
+    const { flow } = startIn(store);
+    const outcome = waitForOutcome(flow);
+    const error = new Error('Flow "t" has no step "nope"');
+    (flow as unknown as FakeFlow).crash(error);
+    await expect(outcome).rejects.toBe(error);
   });
 });
 

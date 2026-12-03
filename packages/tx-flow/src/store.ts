@@ -137,7 +137,9 @@ export const createFlowStore = function <
       }
     };
     stored.flow.on("change", save);
-    stored.flow.on("unexpected-error", () => remove(stored.flowId));
+    stored.flow.on("unexpected-error", () =>
+      queueMicrotask(() => remove(stored.flowId)),
+    );
     save();
     flowListeners.forEach((listener) => listener(stored));
   };
