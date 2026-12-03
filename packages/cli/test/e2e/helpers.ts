@@ -12,7 +12,10 @@ import {
   getWithdrawalDelayEnabled,
   isInstantRedeemWhitelisted,
 } from "@vetro-protocol/gateway/actions";
-import { morphoBlueAddress } from "@vetro-protocol/morpho-blue-market";
+import {
+  marketIds,
+  morphoBlueAddress,
+} from "@vetro-protocol/morpho-blue-market";
 import { getKeeperRole } from "@vetro-protocol/treasury/actions";
 import { type Command, CommanderError } from "commander";
 import {
@@ -23,6 +26,7 @@ import {
   createPublicClient,
   createTestClient,
   createWalletClient,
+  decodeFunctionData,
   encodePacked,
   formatUnits,
   hexToBigInt,
@@ -55,7 +59,7 @@ import {
   writeContract,
 } from "viem/actions";
 import { mainnet } from "viem/chains";
-import { approve } from "viem-erc20/actions";
+import { approve, symbol } from "viem-erc20/actions";
 import { deposit } from "viem-erc4626/actions";
 import {
   defaultAdmin,
@@ -108,6 +112,16 @@ export type TransactionRequest = {
   data: Hex;
   to: Address;
   value: Hex;
+};
+
+export const decodeApprove = function (request: TransactionRequest) {
+  const {
+    args: [spender, amount],
+  } = decodeFunctionData({
+    abi: parseAbi(["function approve(address spender, uint256 amount)"]),
+    data: request.data,
+  });
+  return { amount, spender };
 };
 
 export type RedeemRequest = {
@@ -849,6 +863,24 @@ export const readMarketParams = async function ({
     },
   );
   return { collateralToken, irm, lltv, loanToken, oracle };
+};
+
+export const readEnabledMarketTokens = async function (client: Client) {
+  const params = await Promise.all(
+    marketIds.map((marketId) => readMarketParams({ client, marketId })),
+  );
+  const addresses = params
+    .flatMap(({ collateralToken, loanToken }) => [collateralToken, loanToken])
+    .filter(
+      (address, index, all) =>
+        all.findIndex((other) => isAddressEqual(other, address)) === index,
+    );
+  const symbols = await Promise.all(
+    addresses.map((address) => symbol(client, { address })),
+  );
+  return addresses
+    .map((address, index) => `${symbols[index]} (${address})`)
+    .join(", ");
 };
 
 /** The collateral must already be in TEST_ADDRESS. */
