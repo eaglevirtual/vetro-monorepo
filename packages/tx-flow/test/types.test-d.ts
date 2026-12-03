@@ -8,7 +8,7 @@ import { createFlowStore } from "../src/store.ts";
 import type {
   FlowClients,
   FlowDefinition,
-  FlowSnapshotOf,
+  FlowSnapshot,
   RunningFlow,
   StepContext,
   TxStepState,
@@ -90,7 +90,7 @@ const flow = defineFlow({
 
 type Results = typeof flow extends FlowDefinition<never, infer R> ? R : never;
 
-declare const snapshot: FlowSnapshotOf<typeof flow>;
+declare const snapshot: FlowSnapshot<keyof Results & string, Input, Results>;
 declare const state: TxStepState;
 declare const runningFlow: ReturnType<typeof engine.start<Input, Results>>;
 declare const signTerms: (amount: bigint) => Promise<`0x${string}`>;

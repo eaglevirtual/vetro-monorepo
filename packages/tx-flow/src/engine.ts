@@ -130,7 +130,7 @@ const run = function ({
   flowClients: FlowClients;
   initial: FlowSnapshot;
   resumed?: boolean;
-}): EngineFlow {
+}) {
   let snapshot = initial;
   let disposed = false;
   let activeKey: string | undefined;
@@ -186,7 +186,7 @@ const run = function ({
   }: {
     stepId: string;
     withWallet: boolean;
-  }): Promise<StepClients> {
+  }) {
     const chainId = chainOf(stepId);
     return {
       publicClient: publicClientFor(chainId),

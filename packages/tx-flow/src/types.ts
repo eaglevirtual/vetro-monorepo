@@ -207,11 +207,6 @@ export type FlowSnapshot<
 
 type FlowStatus = FlowSnapshot["status"];
 
-export type FlowSnapshotOf<D> =
-  D extends FlowDefinition<infer Input, infer Results>
-    ? FlowSnapshot<keyof Results & string, Input, Results>
-    : never;
-
 export type Change<Id extends string = string> =
   | {
       from: StepStatus;
@@ -261,11 +256,6 @@ export type EngineFlow<
   Input = unknown,
   Results = Record<string, unknown>,
 > = RunningFlow<Input, Results> & { dispose: () => void };
-
-export type PlannedStep<Id extends string = string> = {
-  stepId: Id;
-  visit?: Visit<Id>;
-};
 
 type AnyContext = BaseContext<unknown> & {
   results: Readonly<Record<string, unknown>>;
