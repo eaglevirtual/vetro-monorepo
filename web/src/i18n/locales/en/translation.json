@@ -785,6 +785,11 @@
       "title": "veVETRO"
     },
     "wallet": {
+      "activity-badge": {
+        "attention": "Action required",
+        "completed": "Completed",
+        "failed": "Failed"
+      },
       "activity-empty-description-filtered": "Try adjusting your filters.",
       "activity-empty-description-no-transactions": "Check back after your first transaction.",
       "activity-empty-reset-filters": "Reset view settings",

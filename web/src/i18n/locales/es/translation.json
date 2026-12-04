@@ -793,6 +793,11 @@
       "title": "veVETRO"
     },
     "wallet": {
+      "activity-badge": {
+        "attention": "Acción requerida",
+        "completed": "Completado",
+        "failed": "Fallido"
+      },
       "activity-empty-description-filtered": "Intente ajustar sus filtros.",
       "activity-empty-description-no-transactions": "Vuelva después de su primera transacción.",
       "activity-empty-reset-filters": "Restablecer ajustes",

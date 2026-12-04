@@ -44,6 +44,11 @@ export function ActivityItem({
   const { i18n, t } = useTranslation();
   const PageIcon = pageIcons[page];
   const BadgeIcon = badgeIcons[badge];
+  const badgeLabels = {
+    attention: t("pages.wallet.activity-badge.attention"),
+    completed: t("pages.wallet.activity-badge.completed"),
+    failed: t("pages.wallet.activity-badge.failed"),
+  };
 
   const className =
     "flex items-center gap-3 overflow-hidden rounded-lg p-3 transition-colors hover:bg-gray-100 hover:shadow-bs";
@@ -54,6 +59,9 @@ export function ActivityItem({
         <PageIcon className="size-5 text-blue-600" />
         <div className="absolute -right-0.5 -bottom-0.5 size-4 rounded-full bg-white">
           <BadgeIcon />
+          {badge !== "pending" && (
+            <span className="sr-only">{badgeLabels[badge]}</span>
+          )}
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">

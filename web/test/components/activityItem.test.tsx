@@ -39,6 +39,23 @@ describe("ActivityItem", function () {
     expect(onClick).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["attention", "Action required"],
+    ["completed", "Completed"],
+    ["failed", "Failed"],
+  ] as const)(
+    "names the %s badge to screen readers",
+    async function (badge, label) {
+      const screen = await render(
+        <ActivityItem {...row} badge={badge} onClick={vi.fn()} />,
+      );
+
+      await expect
+        .element(screen.getByRole("button", { name: new RegExp(label) }))
+        .toBeInTheDocument();
+    },
+  );
+
   it("shows no Dismiss button without onDismiss", async function () {
     const screen = await render(<ActivityItem {...row} onClick={vi.fn()} />);
 
