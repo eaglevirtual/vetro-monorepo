@@ -67,9 +67,9 @@ export const waitForOutcome = <Input, Results>(
       events.on(event, listener);
       added.push([event, listener as never]);
     };
-    listen("change", function (snapshot, change) {
+    listen("change", function (_snapshot, change) {
       if (change.kind === "flow") {
-        check(snapshot);
+        check(flow.getSnapshot());
       }
     });
     listen("flow-disposed", function () {
