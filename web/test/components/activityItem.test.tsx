@@ -43,6 +43,7 @@ describe("ActivityItem", function () {
     ["attention", "Action required"],
     ["completed", "Completed"],
     ["failed", "Failed"],
+    ["pending", "Pending"],
   ] as const)(
     "names the %s badge to screen readers",
     async function (badge, label) {

@@ -48,6 +48,7 @@ export function ActivityItem({
     attention: t("pages.wallet.activity-badge.attention"),
     completed: t("pages.wallet.activity-badge.completed"),
     failed: t("pages.wallet.activity-badge.failed"),
+    pending: t("pages.wallet.activity-badge.pending"),
   };
 
   const className =
@@ -59,9 +60,7 @@ export function ActivityItem({
         <PageIcon className="size-5 text-blue-600" />
         <div className="absolute -right-0.5 -bottom-0.5 size-4 rounded-full bg-white">
           <BadgeIcon />
-          {badge !== "pending" && (
-            <span className="sr-only">{badgeLabels[badge]}</span>
-          )}
+          <span className="sr-only">{badgeLabels[badge]}</span>
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">

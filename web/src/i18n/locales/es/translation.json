@@ -796,7 +796,8 @@
       "activity-badge": {
         "attention": "Acción requerida",
         "completed": "Completado",
-        "failed": "Fallido"
+        "failed": "Fallido",
+        "pending": "Pendiente"
       },
       "activity-empty-description-filtered": "Intente ajustar sus filtros.",
       "activity-empty-description-no-transactions": "Vuelva después de su primera transacción.",
