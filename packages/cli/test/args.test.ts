@@ -7,6 +7,7 @@ import {
   parseGateway,
   parseMarket,
   parseNonNegativeAmount,
+  parseOnBehalf,
   parseReceiver,
   parseRequestId,
   parseRpcUrl,
@@ -183,6 +184,26 @@ describe("parseMarket", function () {
   ])("throws for %s", function (value) {
     expect(() => parseMarket(value)).toThrow(
       `Invalid market: "${value}": expected <collateral>/<loan> or a 32-byte market id`,
+    );
+  });
+});
+
+describe("parseOnBehalf", function () {
+  it("returns the checksummed address", function () {
+    expect(parseOnBehalf("0xdad503f8b9d42bb7af3afc588358d30163e4416f")).toBe(
+      "0xDaD503f8B9d42bb7af3AfC588358D30163e4416F",
+    );
+  });
+
+  it("throws for the zero address", function () {
+    expect(() => parseOnBehalf(zeroAddress)).toThrow(
+      `On-behalf address cannot be the zero address: "${zeroAddress}"`,
+    );
+  });
+
+  it("throws for an invalid address", function () {
+    expect(() => parseOnBehalf("not-an-address")).toThrow(
+      'Invalid address: "not-an-address"',
     );
   });
 });
