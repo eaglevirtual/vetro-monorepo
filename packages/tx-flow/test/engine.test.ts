@@ -388,6 +388,38 @@ describe("engine without a chain", function () {
     ]);
   });
 
+  it("settles waitForOutcome on the retry, when a step error listener sends the retry and then waits", async function () {
+    let sends = 0;
+    const flow = start(
+      defineFlow({
+        initial: "a",
+        steps: {
+          a: {
+            kind: "tx",
+            send() {
+              sends++;
+              return Promise.reject(new Error(`sign failed ${sends}`));
+            },
+          },
+        },
+        type: "t",
+        validate,
+      }),
+    );
+    const outcome = new Promise<unknown>(function (resolve) {
+      flow.on("user-signing-a-error", function () {
+        if (sends === 1) {
+          flow.send({ type: "retry" });
+          resolve(waitForOutcome(flow).catch((error: unknown) => error));
+        }
+      });
+    });
+    expect(await outcome).toMatchObject({
+      cause: { message: "sign failed 2" },
+      name: "FlowPausedError",
+    });
+  });
+
   it("keeps the flow running when a listener throws, and calls the other listeners", async function () {
     const errors: unknown[] = [];
     const realQueueMicrotask = globalThis.queueMicrotask;
