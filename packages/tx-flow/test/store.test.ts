@@ -1,6 +1,14 @@
 import { EventEmitter } from "events";
 import type { Client } from "viem";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { FlowError } from "../src/errors.ts";
 import { waitForOutcome } from "../src/outcome.ts";
@@ -349,6 +357,40 @@ describe("createFlowStore with Web Locks", function () {
     store.remove(flowId);
     await vi.waitFor(() => expect(released).toEqual([`${key}:${flowId}`]));
     expect(held.has(`${key}:${flowId}`)).toBe(false);
+  });
+
+  it("starts the flow and frees its lock on remove when a listener throws", async function () {
+    const { held, released } = createLocks();
+    const deferred: (() => void)[] = [];
+    const queueMicrotask = vi
+      .spyOn(globalThis, "queueMicrotask")
+      .mockImplementation((callback) => deferred.push(callback));
+    onTestFinished(() => queueMicrotask.mockRestore());
+    const store = createStore(storage);
+    store.subscribe(function () {
+      throw new Error("subscribe failed");
+    });
+    store.onFlow(function () {
+      throw new Error("onFlow failed");
+    });
+    const { flowId } = startIn(store);
+    expect(store.list()).toMatchObject([{ flowId }]);
+    await vi.waitFor(() => expect(held.has(`${key}:${flowId}`)).toBe(true));
+    store.remove(flowId);
+    await vi.waitFor(() => expect(released).toEqual([`${key}:${flowId}`]));
+    const errors = deferred.map(function (callback) {
+      try {
+        callback();
+        return undefined;
+      } catch (error) {
+        return (error as Error).message;
+      }
+    });
+    expect(errors).toEqual([
+      "subscribe failed",
+      "onFlow failed",
+      "subscribe failed",
+    ]);
   });
 
   it("asks for no lock when the start throws", function () {
