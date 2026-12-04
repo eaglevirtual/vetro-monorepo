@@ -33,7 +33,7 @@ describe("ActivityItem", function () {
       <ActivityItem {...row} onClick={onClick} onDismiss={onDismiss} />,
     );
 
-    await screen.getByRole("button", { name: "Dismiss" }).click();
+    await screen.getByRole("button", { name: "Dismiss Swap" }).click();
 
     expect(onDismiss).toHaveBeenCalledOnce();
     expect(onClick).not.toHaveBeenCalled();
@@ -62,6 +62,8 @@ describe("ActivityItem", function () {
     await expect
       .element(screen.getByRole("button", { name: /100 USDC to 99.95 VUSD/ }))
       .toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dismiss" }).query()).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Dismiss Swap" }).query(),
+    ).toBeNull();
   });
 });

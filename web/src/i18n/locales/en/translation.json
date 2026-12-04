@@ -796,7 +796,7 @@
       "activity-empty-start-swapping": "Start swapping",
       "activity-empty-title": "No activity here",
       "disconnect-wallet": "Disconnect wallet",
-      "dismiss-flow": "Dismiss",
+      "dismiss-flow": "Dismiss {{title}}",
       "filter-error": "Error",
       "filter-success": "Success",
       "recent-activity": "Recent activity",

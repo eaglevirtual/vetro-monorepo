@@ -804,7 +804,7 @@
       "activity-empty-start-swapping": "Empezar a intercambiar",
       "activity-empty-title": "No hay actividad aquí",
       "disconnect-wallet": "Desconectar billetera",
-      "dismiss-flow": "Descartar",
+      "dismiss-flow": "Descartar {{title}}",
       "filter-error": "Error",
       "filter-success": "Éxito",
       "recent-activity": "Actividad reciente",

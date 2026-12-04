@@ -108,7 +108,7 @@ export function ActivityItem({
     <div className="flex items-center gap-1">
       <div className="min-w-0 flex-1">{renderRow()}</div>
       <ButtonIcon
-        aria-label={t("pages.wallet.dismiss-flow")}
+        aria-label={t("pages.wallet.dismiss-flow", { title })}
         onClick={onDismiss}
         size="xSmall"
         variant="secondary"
