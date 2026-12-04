@@ -75,7 +75,11 @@ const ToastCard = function ({
   );
 };
 
-export const Toaster = ({ autoCloseMs, onClose, toasts }: ToasterProps) => (
+export const Toaster = ({
+  autoCloseMs = autoCloseDelayMs,
+  onClose,
+  toasts,
+}: ToasterProps) => (
   <Stack
     autoCloseMs={autoCloseMs}
     items={toasts.map((toast) => ({
@@ -88,7 +92,7 @@ export const Toaster = ({ autoCloseMs, onClose, toasts }: ToasterProps) => (
 
 export const Toast = ({
   action,
-  autoCloseMs = autoCloseDelayMs,
+  autoCloseMs,
   description,
   onClose,
   title,

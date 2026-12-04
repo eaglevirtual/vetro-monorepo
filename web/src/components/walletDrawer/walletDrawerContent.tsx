@@ -68,12 +68,17 @@ export function WalletDrawerContent() {
       (a.status === "pending" || selectedFilters.includes(a.status)),
   );
 
-  const itemsWithHref = filteredActivities.map((a) => ({
-    ...a,
+  const items = filteredActivities.map((a) => ({
+    badge: a.status,
+    date: a.date,
     href:
       a.page === "bridge"
         ? `https://layerzeroscan.com/tx/${a.txHash}`
         : `${explorerBaseUrl}/tx/${a.txHash}`,
+    id: a.txHash,
+    page: a.page,
+    text: a.text,
+    title: a.title,
   }));
 
   const balanceParts = usd !== undefined ? splitDecimalParts(usd) : undefined;
@@ -143,7 +148,7 @@ export function WalletDrawerContent() {
         <div className="relative min-h-0 flex-1 overflow-hidden">
           <ActivityList
             hasTransactions={activities.length > 0}
-            items={itemsWithHref}
+            items={items}
             onResetFilters={() => setSelectedFilters(allFilters)}
           />
         </div>

@@ -793,12 +793,19 @@
       "title": "veVETRO"
     },
     "wallet": {
+      "activity-badge": {
+        "attention": "Acción requerida",
+        "completed": "Completado",
+        "failed": "Fallido",
+        "pending": "Pendiente"
+      },
       "activity-empty-description-filtered": "Intente ajustar sus filtros.",
       "activity-empty-description-no-transactions": "Vuelva después de su primera transacción.",
       "activity-empty-reset-filters": "Restablecer ajustes",
       "activity-empty-start-swapping": "Empezar a intercambiar",
       "activity-empty-title": "No hay actividad aquí",
       "disconnect-wallet": "Desconectar billetera",
+      "dismiss-flow": "Descartar {{title}}",
       "filter-error": "Error",
       "filter-success": "Éxito",
       "recent-activity": "Actividad reciente",

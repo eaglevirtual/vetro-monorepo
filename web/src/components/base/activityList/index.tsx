@@ -1,10 +1,10 @@
 import { ActivityItem } from "./activityItem";
 import { ActivityListEmptyState } from "./activityListEmptyState";
-import type { Activity } from "./types";
+import type { ActivityRow } from "./types";
 
 type Props = {
   hasTransactions: boolean;
-  items: (Activity & { href?: string })[];
+  items: ActivityRow[];
   onResetFilters: VoidFunction;
 };
 
@@ -17,8 +17,8 @@ export const ActivityList = ({
     <>
       <div className="absolute inset-0 overflow-y-auto px-4 pt-6 md:px-6">
         <div className="flex flex-col pb-6">
-          {items.map((item) => (
-            <ActivityItem key={item.txHash} {...item} />
+          {items.map(({ id, ...item }) => (
+            <ActivityItem key={id} {...item} />
           ))}
         </div>
       </div>

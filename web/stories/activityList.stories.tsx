@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
+import { fn } from "storybook/test";
 
 import { ActivityList } from "../src/components/base/activityList";
 import { ActivityItem } from "../src/components/base/activityList/activityItem";
@@ -7,12 +8,14 @@ const MOCK_DATE = 1719619200; // Jun 29, 2024
 
 const meta = {
   argTypes: {
+    badge: {
+      control: "select",
+      options: ["attention", "completed", "failed", "pending"],
+    },
     date: { control: "number" },
     page: { control: "select", options: ["borrow", "earn", "swap"] },
-    status: { control: "select", options: ["completed", "failed", "pending"] },
     text: { control: "text" },
     title: { control: "text" },
-    txHash: { control: "text" },
   },
   component: ActivityItem,
   title: "Components/ActivityList",
@@ -23,103 +26,103 @@ type Story = StoryObj<typeof meta>;
 
 export const ItemPending: Story = {
   args: {
+    badge: "pending",
     date: MOCK_DATE,
     page: "earn",
-    status: "pending",
     text: "0.004 USDC staked",
     title: "Earn · Deposit",
-    txHash:
-      "0x1111111111111111111111111111111111111111111111111111111111111111",
   },
 };
 
 export const ItemConcluded: Story = {
   args: {
     ...ItemPending.args,
-    status: "completed",
-    txHash:
-      "0x2222222222222222222222222222222222222222222222222222222222222222",
+    badge: "completed",
   },
 };
 
 export const ItemFailed: Story = {
   args: {
     ...ItemPending.args,
-    status: "failed",
-    txHash:
-      "0x3333333333333333333333333333333333333333333333333333333333333333",
+    badge: "failed",
+  },
+};
+
+export const ItemFlow: Story = {
+  args: {
+    badge: "pending",
+    onClick: fn(),
+    onDismiss: fn(),
+    page: "swap",
+    text: "1,000 USDC to 999.50 VUSD",
+    title: "Swap",
+  },
+};
+
+export const ItemNeedsAttention: Story = {
+  args: {
+    ...ItemFlow.args,
+    badge: "attention",
   },
 };
 
 export const ItemBorrow: Story = {
   args: {
+    badge: "completed",
     date: MOCK_DATE,
     page: "borrow",
-    status: "completed",
     text: "100 VUSD borrowed",
     title: "Borrow · Open VUSD loan",
-    txHash:
-      "0x4444444444444444444444444444444444444444444444444444444444444444",
   },
 };
 
 export const ItemBorrowSupplyPosition: Story = {
   args: {
+    badge: "completed",
     date: MOCK_DATE,
     page: "borrow",
-    status: "completed",
     text: "1 BTC supplied",
     title: "Borrow · Supply BTC to VUSD position",
-    txHash:
-      "0x5555555555555555555555555555555555555555555555555555555555555555",
   },
 };
 
 export const ItemBorrowMore: Story = {
   args: {
+    badge: "completed",
     date: MOCK_DATE,
     page: "borrow",
-    status: "completed",
     text: "1,000 VUSD borrowed",
     title: "Borrow · Borrow more VUSD",
-    txHash:
-      "0x6666666666666666666666666666666666666666666666666666666666666666",
   },
 };
 
 export const ItemBorrowRepayPosition: Story = {
   args: {
+    badge: "completed",
     date: MOCK_DATE,
     page: "borrow",
-    status: "completed",
     text: "1,000 VUSD repaid",
     title: "Borrow · Repay VUSD position",
-    txHash:
-      "0x7777777777777777777777777777777777777777777777777777777777777777",
   },
 };
 
 export const ItemPageOnly: Story = {
   args: {
+    badge: "completed",
     date: MOCK_DATE,
     page: "swap",
-    status: "completed",
     text: "500 USDC swapped",
     title: "Swap",
-    txHash:
-      "0x8888888888888888888888888888888888888888888888888888888888888888",
   },
 };
 
 export const ItemSwapRedeem: Story = {
   args: {
+    badge: "completed",
     date: MOCK_DATE,
     page: "swap",
-    status: "completed",
     text: "500 VUSD redeemed for USDC",
     title: "Swap · Redeem",
-    txHash:
-      "0x9999999999999999999999999999999999999999999999999999999999999999",
   },
 };
 
@@ -131,40 +134,54 @@ export const List: Story = {
       hasTransactions
       items={[
         {
+          badge: "attention",
+          id: "flow-deposit",
+          onClick: fn(),
+          onDismiss: fn(),
+          page: "swap",
+          text: "1,000 USDC to 999.50 VUSD",
+          title: "Swap",
+        },
+        {
+          badge: "pending",
+          id: "flow-redeem",
+          onClick: fn(),
+          onDismiss: fn(),
+          page: "swap",
+          text: "500 VUSD to 499.80 USDC",
+          title: "Swap · Redeem",
+        },
+        {
+          badge: "pending",
           date: MOCK_DATE,
+          id: "0x1111111111111111111111111111111111111111111111111111111111111111",
           page: "earn",
-          status: "pending",
           text: "0.004 USDC staked",
           title: "Earn · Deposit",
-          txHash:
-            "0x1111111111111111111111111111111111111111111111111111111111111111",
         },
         {
+          badge: "completed",
           date: MOCK_DATE + 1,
+          id: "0x2222222222222222222222222222222222222222222222222222222222222222",
           page: "earn",
-          status: "completed",
           text: "10.00 USDC withdrawn",
           title: "Earn · Withdraw",
-          txHash:
-            "0x2222222222222222222222222222222222222222222222222222222222222222",
         },
         {
+          badge: "failed",
           date: MOCK_DATE + 2,
+          id: "0x3333333333333333333333333333333333333333333333333333333333333333",
           page: "swap",
-          status: "failed",
           text: "500 VUSD redeemed for USDC",
           title: "Swap · Redeem",
-          txHash:
-            "0x3333333333333333333333333333333333333333333333333333333333333333",
         },
         {
+          badge: "completed",
           date: MOCK_DATE + 3,
+          id: "0x4444444444444444444444444444444444444444444444444444444444444444",
           page: "borrow",
-          status: "completed",
           text: "100 VUSD borrowed",
           title: "Borrow · Open VUSD loan",
-          txHash:
-            "0x4444444444444444444444444444444444444444444444444444444444444444",
         },
       ]}
       onResetFilters={() => undefined}
