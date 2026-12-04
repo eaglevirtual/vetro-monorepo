@@ -80,7 +80,17 @@ export const createFlowStore = function <
   const lock = (flowId: string) => lockFlow(`${key}:${flowId}`);
   let entries: readonly StoredFlow[] = [];
 
-  const notify = () => listeners.forEach((listener) => listener());
+  const callSafely = function (listener: () => void) {
+    try {
+      listener();
+    } catch (error) {
+      queueMicrotask(function () {
+        throw error;
+      });
+    }
+  };
+
+  const notify = () => listeners.forEach(callSafely);
 
   const updateEntries = function () {
     entries = [...running.values()];
@@ -141,7 +151,7 @@ export const createFlowStore = function <
       queueMicrotask(() => remove(stored.flowId)),
     );
     save();
-    flowListeners.forEach((listener) => listener(stored));
+    flowListeners.forEach((listener) => callSafely(() => listener(stored)));
   };
 
   const resumeRecord = function ({
@@ -241,13 +251,12 @@ export const createFlowStore = function <
         from,
         input,
       });
-      const locked = lock(flowId);
-      track({ flow: flow as unknown as EngineFlow, flowId, meta });
-      void locked.then(function (release) {
+      void lock(flowId).then(function (release) {
         if (release) {
           keepLock({ flowId, release });
         }
       });
+      track({ flow: flow as unknown as EngineFlow, flowId, meta });
       return {
         flow: flow as RunningFlow<Types["input"], Types["results"]>,
         flowId,
