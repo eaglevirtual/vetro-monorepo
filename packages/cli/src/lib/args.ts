@@ -18,6 +18,19 @@ export function parseAddress(value: string) {
   }
 }
 
+function parseNonZeroAddress(value: string, label: string) {
+  const address = parseAddress(value);
+  if (isAddressEqual(address, zeroAddress)) {
+    throw new InvalidArgumentError(
+      `${label} cannot be the zero address: "${value}"`,
+    );
+  }
+  return address;
+}
+
+export const parseOnBehalf = (value: string) =>
+  parseNonZeroAddress(value, "On-behalf address");
+
 export function parseNonNegativeAmount(value: string) {
   if (!/^\d+(\.\d+)?$/.test(value)) {
     throw new InvalidArgumentError(`Invalid amount: "${value}"`);
@@ -76,15 +89,8 @@ export function parseMarket(value: string) {
 
 export type MarketSelector = ReturnType<typeof parseMarket>;
 
-export function parseReceiver(value: string) {
-  const address = parseAddress(value);
-  if (isAddressEqual(address, zeroAddress)) {
-    throw new InvalidArgumentError(
-      `Receiver cannot be the zero address: "${value}"`,
-    );
-  }
-  return address;
-}
+export const parseReceiver = (value: string) =>
+  parseNonZeroAddress(value, "Receiver");
 
 export function parseRequestId(value: string) {
   if (!/^\d+$/.test(value)) {
