@@ -165,12 +165,12 @@ export const createFlowStore = function <
     record: FlowRecord;
     records: ReturnType<typeof recordsOf>;
   }) {
-    const definition = byType.get(record.snapshot.type);
-    if (!definition || isSettled(record.snapshot)) {
-      records.remove(flowId);
-      return;
-    }
     try {
+      const definition = byType.get(record.snapshot.type);
+      if (!definition || isSettled(record.snapshot)) {
+        records.remove(flowId);
+        return;
+      }
       // A definition has the types that its own snapshots were made with.
       const flow = engine.resume(
         definition as FlowDefinition<unknown, object>,
