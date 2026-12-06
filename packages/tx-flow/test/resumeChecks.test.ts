@@ -345,6 +345,30 @@ describe("resume checks the snapshot", function () {
       "The snapshot is not valid: a succeeded flow must end at a step with no next step",
     );
   });
+
+  it("accepts a step whose id is the name of an Object property", function () {
+    const flow = engine.resume(
+      defineFlow({
+        initial: "constructor",
+        steps: { constructor: { kind: "gate" } },
+        type: "t",
+        validate: () => undefined,
+      }),
+      {
+        clients: {
+          public: { [foundry.id]: publicClient },
+          wallet: { [foundry.id]: walletClient },
+        },
+        snapshot: {
+          ...base,
+          path: [{ ...completed, key: "constructor#0", stepId: "constructor" }],
+          status: "succeeded",
+        },
+      },
+    );
+    expect(flow.getSnapshot().status).toBe("succeeded");
+    flow.dispose();
+  });
 });
 
 describe("resume checks the limit of visits", function () {

@@ -299,10 +299,10 @@ export const assertSnapshot = function ({
   snapshot: FlowSnapshot;
 }) {
   const { path } = snapshot;
-  const counts: Record<string, number> = {};
+  const counts = new Map<string, number>();
   path.forEach(function (visit, index) {
-    const number = counts[visit.stepId] ?? 0;
-    counts[visit.stepId] = number + 1;
+    const number = counts.get(visit.stepId) ?? 0;
+    counts.set(visit.stepId, number + 1);
     checkVisit({
       definition,
       isCurrent: snapshot.status !== "succeeded" && index === path.length - 1,
