@@ -1,4 +1,7 @@
+import { treasuryAbi } from "@vetro-protocol/treasury";
+
 export const gatewayAbi = [
+  ...treasuryAbi.filter((entry) => entry.type === "error"),
   {
     inputs: [],
     name: "PEGGED_TOKEN",
@@ -218,5 +221,233 @@ export const gatewayAbi = [
     ],
     name: "RedeemRequested",
     type: "event",
+  },
+  {
+    inputs: [{ name: "account", type: "address" }],
+    name: "AccountAlreadyWhitelisted",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "account", type: "address" }],
+    name: "AccountNotWhitelisted",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "", type: "address" }],
+    name: "AlreadyBlacklisted",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "requested", type: "uint256" },
+      { name: "available", type: "uint256" },
+    ],
+    name: "AmoBurnExceedsSupply",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "", type: "address" }],
+    name: "Blacklisted",
+    type: "error",
+  },
+  { inputs: [], name: "AmountIsZero", type: "error" },
+  {
+    inputs: [{ name: "", type: "address" }],
+    name: "CallerIsNotGateway",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "caller", type: "address" }],
+    name: "CallerNotWhitelisted",
+    type: "error",
+  },
+  { inputs: [], name: "ECDSAInvalidSignature", type: "error" },
+  {
+    inputs: [{ name: "length", type: "uint256" }],
+    name: "ECDSAInvalidSignatureLength",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "s", type: "bytes32" }],
+    name: "ECDSAInvalidSignatureS",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "spender", type: "address" },
+      { name: "allowance", type: "uint256" },
+      { name: "needed", type: "uint256" },
+    ],
+    name: "ERC20InsufficientAllowance",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "sender", type: "address" },
+      { name: "balance", type: "uint256" },
+      { name: "needed", type: "uint256" },
+    ],
+    name: "ERC20InsufficientBalance",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "approver", type: "address" }],
+    name: "ERC20InvalidApprover",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "receiver", type: "address" }],
+    name: "ERC20InvalidReceiver",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "sender", type: "address" }],
+    name: "ERC20InvalidSender",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "spender", type: "address" }],
+    name: "ERC20InvalidSpender",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "deadline", type: "uint256" }],
+    name: "ERC2612ExpiredSignature",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "signer", type: "address" },
+      { name: "owner", type: "address" },
+    ],
+    name: "ERC2612InvalidSigner",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "requested", type: "uint256" },
+      { name: "available", type: "uint256" },
+    ],
+    name: "ExceededMaxMint",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "requested", type: "uint256" },
+      { name: "available", type: "uint256" },
+    ],
+    name: "ExceededMaxWithdraw",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "token", type: "address" }],
+    name: "FeeOnTransferToken",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "account", type: "address" },
+      { name: "currentNonce", type: "uint256" },
+    ],
+    name: "InvalidAccountNonce",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "limit", type: "uint256" },
+      { name: "constraint", type: "uint256" },
+    ],
+    name: "InvalidAmoMintLimit",
+    type: "error",
+  },
+  { inputs: [], name: "InvalidInitialization", type: "error" },
+  {
+    inputs: [{ name: "fee", type: "uint256" }],
+    name: "InvalidMintFee",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "pegBand", type: "uint256" },
+      { name: "maxPegBandBps", type: "uint256" },
+    ],
+    name: "InvalidPegBand",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "fee", type: "uint256" }],
+    name: "InvalidRedeemFee",
+    type: "error",
+  },
+  { inputs: [], name: "InvalidWithdrawalDelay", type: "error" },
+  { inputs: [], name: "InvalidShortString", type: "error" },
+  {
+    inputs: [
+      { name: "peggedTokenOut", type: "uint256" },
+      { name: "minPeggedTokenOut", type: "uint256" },
+    ],
+    name: "MintableIsLessThanMinimum",
+    type: "error",
+  },
+  { inputs: [], name: "NoActiveWithdrawalRequest", type: "error" },
+  { inputs: [], name: "NotInitializing", type: "error" },
+  {
+    inputs: [{ name: "", type: "address" }],
+    name: "NotBlacklisted",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "owner", type: "address" }],
+    name: "OwnableInvalidOwner",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "account", type: "address" }],
+    name: "OwnableUnauthorizedAccount",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "peggedTokenIn", type: "uint256" },
+      { name: "maxPeggedTokenIn", type: "uint256" },
+    ],
+    name: "PeggedTokenToBurnIsHigherThanMax",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "tokenOut", type: "uint256" },
+      { name: "minTokenOut", type: "uint256" },
+    ],
+    name: "RedeemableIsLessThanMinimum",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "str", type: "string" }],
+    name: "StringTooLong",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "tokenIn", type: "uint256" },
+      { name: "maxTokenIn", type: "uint256" },
+    ],
+    name: "TokenAmountIsHigherThanMax",
+    type: "error",
+  },
+  {
+    inputs: [{ name: "token", type: "address" }],
+    name: "TokenNotWhitelisted",
+    type: "error",
+  },
+  {
+    inputs: [],
+    name: "TreasuryCanNotBeZero",
+    type: "error",
+  },
+  {
+    inputs: [],
+    name: "WithdrawalDelayFeatureNotEnabled",
+    type: "error",
   },
 ] as const;
