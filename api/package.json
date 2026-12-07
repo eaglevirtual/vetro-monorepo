@@ -4,6 +4,7 @@
   "scripts": {
     "build": "pnpm types:check && tsc",
     "dev": "wrangler dev",
+    "terms:hash": "node scripts/hash-terms.ts",
     "test": "vitest run",
     "tsc": "tsc",
     "types": "wrangler types --include-env=false",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@sentry/cli": "3.6.2",
     "@types/node": "24.10.13",
+    "entities": "4.5.0",
     "typescript": "5.9.3",
     "vitest": "5.0.5",
     "wrangler": "4.65.0"
