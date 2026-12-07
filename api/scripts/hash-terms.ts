@@ -35,12 +35,18 @@ function extractTerms(html: string) {
   const lines = remainder
     .slice(0, endOffset)
     .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\s+/g, " ")
     .replace(/<(\/?)(p|h[1-6]|li|br)\b[^>]*>/gi, "\n")
     .replace(/<[^>]*>/g, "")
     .split(/\r?\n/)
     .map((line) => decodeHTML(line).replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  return `${lines.join("\n")}\n`;
+  const text = lines.join("\n");
+  const endIndex = text.indexOf(endMarker);
+  if (endIndex === -1) {
+    throw new Error(`Could not find the "${endMarker}" end marker in text`);
+  }
+  return `${text.slice(0, endIndex + endMarker.length)}\n`;
 }
 
 async function main() {
