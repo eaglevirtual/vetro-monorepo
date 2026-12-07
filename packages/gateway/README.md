@@ -11,7 +11,7 @@ pnpm add @vetro-protocol/gateway @vetro-protocol/treasury viem viem-erc20
 ## Overview
 
 - Two gateways ship by default — the VUSD gateway and the vetBTC gateway — exported as `gateways` (with `address` + `pegBaseSymbol`) and `gatewayAddresses` (just the addresses).
-- `deposit` mints the pegged token: checks the Treasury's `depositActive` flag, runs an allowance + approval if needed, then calls `deposit(tokenIn, amountIn, minPeggedTokenOut, receiver)`.
+- `deposit` mints the pegged token: checks the Treasury's `depositActive` flag and, on gateways from version 2.0.0, the token's maximum deposit; it then runs an allowance + approval if needed and calls `deposit(tokenIn, amountIn, minPeggedTokenOut, receiver)`.
 - Redemptions follow the gateway's two-step flow: `requestRedeem` opens a request, `redeem` checks the Treasury's `withdrawActive` flag and finalises the request once the optional withdrawal delay has elapsed (or immediately if the caller is on the instant-redeem whitelist), and `cancelRedeemRequest` aborts an open request.
 - Read actions cover everything a UI needs to drive these flows: previews, fee getters, request lookup, treasury / pegged-token addresses, and withdrawal-delay configuration.
 
@@ -61,6 +61,7 @@ The same actions are also available via `.extend()` factories (`gatewayPublicAct
 
 - Public actions (reads), exported from `/actions`. In every one, `address` is the gateway, except in `getGateway`:
   - `getGateway(client, { address })` — the gateway set on a pegged token. `address` is the pegged token.
+  - `getMaxDeposit(client, { address, tokenIn })` — maximum deposit for `tokenIn`, bounded by the remaining deposit cap, vault capacity, and mint limit; `undefined` on gateway versions before 2.0.0.
   - `getMaxMint(client, { address })` — maximum amount of pegged token that can still be minted.
   - `getMaxWithdraw(client, { address, tokenOut })` — maximum amount of `tokenOut` that can be withdrawn.
   - `getMintFee(client, { address, token })` / `getRedeemFee(client, { address, token })` — current fee for `token`.

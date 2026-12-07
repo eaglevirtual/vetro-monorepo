@@ -11,6 +11,7 @@ import { sepolia } from "viem/chains";
 import { allowance, approve } from "viem-erc20/actions";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getMaxDeposit } from "../../src/actions/public/getMaxDeposit.ts";
 import { getTreasury } from "../../src/actions/public/getTreasury.ts";
 import { deposit } from "../../src/actions/wallet/deposit.ts";
 
@@ -20,6 +21,10 @@ vi.mock("@vetro-protocol/treasury/actions", () => ({
 
 vi.mock("../../src/actions/public/getTreasury", () => ({
   getTreasury: vi.fn(),
+}));
+
+vi.mock("../../src/actions/public/getMaxDeposit", () => ({
+  getMaxDeposit: vi.fn(),
 }));
 
 vi.mock("viem/actions", () => ({
@@ -56,6 +61,7 @@ const validParameters = {
 describe("deposit", function () {
   beforeEach(function () {
     vi.mocked(getTreasury).mockResolvedValue(mockTreasuryAddress);
+    vi.mocked(getMaxDeposit).mockResolvedValue(undefined);
     vi.mocked(getTokenConfig).mockResolvedValue({
       decimals: 18,
       depositActive: true,
@@ -463,6 +469,64 @@ describe("deposit", function () {
       address: mockTreasuryAddress,
       token: validParameters.tokenIn,
     });
+    expect(getMaxDeposit).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("should reject deposits that exceed the token deposit cap", async function () {
+    vi.mocked(getMaxDeposit).mockResolvedValueOnce(
+      validParameters.amountIn - 1n,
+    );
+
+    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const onDepositFailedValidation = vi.fn();
+
+    emitter.on("deposit-failed-validation", onDepositFailedValidation);
+
+    await promise;
+
+    expect(onDepositFailedValidation).toHaveBeenCalledExactlyOnceWith(
+      "Amount exceeds the maximum deposit for this token",
+    );
+    expect(approve).not.toHaveBeenCalled();
+    expect(writeContract).not.toHaveBeenCalled();
+  });
+
+  it("should allow a deposit equal to the maximum deposit", async function () {
+    const receipt = { status: "success" } as TransactionReceipt;
+    vi.mocked(getMaxDeposit).mockResolvedValueOnce(validParameters.amountIn);
+    vi.mocked(allowance).mockResolvedValue(validParameters.amountIn);
+    vi.mocked(writeContract).mockResolvedValue(zeroHash);
+    vi.mocked(waitForTransactionReceipt).mockResolvedValue(receipt);
+
+    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const onDepositTransactionSucceeded = vi.fn();
+    emitter.on("deposit-transaction-succeeded", onDepositTransactionSucceeded);
+
+    await promise;
+
+    expect(writeContract).toHaveBeenCalledOnce();
+    expect(onDepositTransactionSucceeded).toHaveBeenCalledExactlyOnceWith(
+      receipt,
+    );
+  });
+
+  it("should emit 'unexpected-error' when reading the deposit cap fails", async function () {
+    vi.mocked(getMaxDeposit).mockRejectedValueOnce(
+      new Error("Failed to get deposit cap"),
+    );
+
+    const { emitter, promise } = deposit(mockWalletClient, validParameters);
+    const onUnexpectedError = vi.fn();
+
+    emitter.on("unexpected-error", onUnexpectedError);
+
+    await promise;
+
+    expect(onUnexpectedError).toHaveBeenCalledExactlyOnceWith(
+      expect.any(Error),
+    );
     expect(approve).not.toHaveBeenCalled();
     expect(writeContract).not.toHaveBeenCalled();
   });

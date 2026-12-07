@@ -1,5 +1,6 @@
 // Export all public actions
 export * from "./public/getGateway.ts";
+export * from "./public/getMaxDeposit.ts";
 export * from "./public/getMaxMint.ts";
 export * from "./public/getMaxWithdraw.ts";
 export * from "./public/getPeggedToken.ts";

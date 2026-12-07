@@ -1,4 +1,5 @@
 export * from "./getGateway.ts";
+export * from "./getMaxDeposit.ts";
 export * from "./getMaxMint.ts";
 export * from "./getMaxWithdraw.ts";
 export * from "./getMintFee.ts";

@@ -2,6 +2,7 @@ import type { Client, WalletClient } from "viem";
 
 import {
   getGateway,
+  getMaxDeposit,
   getMaxMint,
   getMaxWithdraw,
   getMintFee,
@@ -49,6 +50,8 @@ export {
 export const gatewayPublicActions = () => (client: Client) => ({
   getGateway: (params: Parameters<typeof getGateway>[1]) =>
     getGateway(client, params),
+  getMaxDeposit: (params: Parameters<typeof getMaxDeposit>[1]) =>
+    getMaxDeposit(client, params),
   getMaxMint: (params: Parameters<typeof getMaxMint>[1]) =>
     getMaxMint(client, params),
   getMaxWithdraw: (params: Parameters<typeof getMaxWithdraw>[1]) =>

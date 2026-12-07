@@ -15,6 +15,7 @@ import { useAccount } from "wagmi";
 
 import { analyticsTreasuryQueryKey } from "./useAnalyticsTreasury";
 import { useEthereumWalletClient } from "./useEthereumWalletClient";
+import { maxDepositQueryKey } from "./useMaxDeposit";
 import { maxMintQueryKey } from "./useMaxMint";
 import {
   previewDepositQueryKey,
@@ -186,6 +187,14 @@ export const useDeposit = function ({
 
       queryClient.invalidateQueries({
         queryKey: analyticsTreasuryKey,
+      });
+
+      queryClient.invalidateQueries({
+        queryKey: maxDepositQueryKey({
+          chainId: mainnet.id,
+          gatewayAddress,
+          tokenIn,
+        }),
       });
 
       queryClient.invalidateQueries({

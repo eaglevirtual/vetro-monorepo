@@ -4,6 +4,13 @@ export const gatewayAbi = [
   ...treasuryAbi.filter((entry) => entry.type === "error"),
   {
     inputs: [],
+    name: "VERSION",
+    outputs: [{ type: "string" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [],
     name: "PEGGED_TOKEN",
     outputs: [{ type: "address" }],
     stateMutability: "view",
@@ -78,6 +85,13 @@ export const gatewayAbi = [
   {
     inputs: [],
     name: "maxMint",
+    outputs: [{ type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [{ name: "tokenIn_", type: "address" }],
+    name: "maxDeposit",
     outputs: [{ type: "uint256" }],
     stateMutability: "view",
     type: "function",
@@ -329,6 +343,15 @@ export const gatewayAbi = [
       { name: "available", type: "uint256" },
     ],
     name: "ExceededMaxMint",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "newNetDeposited", type: "uint256" },
+      { name: "depositCap", type: "uint256" },
+    ],
+    name: "ExceededDepositCap",
     type: "error",
   },
   {

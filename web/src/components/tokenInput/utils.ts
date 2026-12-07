@@ -2,6 +2,7 @@ const inputErrors = [
   "amount-too-small-to-bridge",
   "enter-amount",
   "exceeds-debt",
+  "exceeds-deposit-cap",
   "exceeds-max-mint",
   "exceeds-max-request",
   "insufficient-balance",

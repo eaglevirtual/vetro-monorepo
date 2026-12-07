@@ -32,6 +32,7 @@
     "connect-wallet": "Connect wallet",
     "enter-amount": "Enter an amount",
     "exceeds-debt": "Amount exceeds debt",
+    "exceeds-deposit-cap": "Amount exceeds the deposit cap for this token",
     "exceeds-max-mint": "Amount exceeds mint limit",
     "exceeds-max-request": "Amount exceeds request limit",
     "geo-restriction-title": "Vetro isn't available in your country",

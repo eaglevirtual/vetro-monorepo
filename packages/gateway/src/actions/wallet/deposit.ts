@@ -15,6 +15,7 @@ import { allowance, approve } from "viem-erc20/actions";
 
 import { gatewayAbi } from "../../abi/gatewayAbi.ts";
 import type { DepositEvents } from "../../types.ts";
+import { getMaxDeposit } from "../public/getMaxDeposit.ts";
 import { getTreasury } from "../public/getTreasury.ts";
 
 export type DepositParams = {
@@ -191,6 +192,19 @@ const runDeposit = (
         emitter.emit(
           "deposit-failed-validation",
           "Deposits are not active for this token",
+        );
+        return;
+      }
+
+      const maxDeposit = await getMaxDeposit(walletClient, {
+        address: gatewayAddress,
+        tokenIn,
+      });
+
+      if (maxDeposit !== undefined && amountIn > maxDeposit) {
+        emitter.emit(
+          "deposit-failed-validation",
+          "Amount exceeds the maximum deposit for this token",
         );
         return;
       }
