@@ -27,6 +27,7 @@ import {
   createAnvilPublicClient,
   mineBlock,
   pendingHash,
+  pendingNonce,
   rpcUrl,
   sendTo,
   startAnvil,
@@ -329,7 +330,7 @@ describe("a replacement after a resume", function () {
       flowId: "q",
       input: { amount: 1n },
     });
-    await waitFor(() => pendingHash(flow, "deposit#0") !== undefined);
+    await waitFor(() => pendingNonce(flow, "deposit#0") !== undefined);
     const snapshot = flow.getSnapshot();
     flow.dispose();
     const pending = snapshot.path[0]!.state as PendingState;
