@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 
+import { serialize } from "../src/codec.ts";
 import { FlowError } from "../src/errors.ts";
 import { waitForOutcome } from "../src/outcome.ts";
 import type { FlowStorage } from "../src/records.ts";
@@ -391,6 +392,17 @@ describe("createFlowStore with Web Locks", function () {
       "onFlow failed",
       "subscribe failed",
     ]);
+  });
+
+  it("frees the lock when a saved record has no snapshot", async function () {
+    const { held, released } = createLocks();
+    const flowId = "malformed";
+    storage.setItem(savedKey, serialize({ [flowId]: { meta } }));
+    const store = createStore(storage);
+    await store.restore(clientsOf(account));
+    await vi.waitFor(() => expect(released).toEqual([`${key}:${flowId}`]));
+    expect(held.has(`${key}:${flowId}`)).toBe(false);
+    expect(store.list()).toEqual([]);
   });
 
   it("asks for no lock when the start throws", function () {
