@@ -612,6 +612,7 @@
       "form": {
         "allowance-error": "No se pudo cargar el monto autorizado",
         "balance": "Saldo",
+        "deposit-cap-error": "No se pudo cargar el límite de depósito",
         "preview-error": "No se pudo calcular el monto a recibir",
         "queue-info_one": "{{peggedToken}} ingresará a una cola con un período de espera de {{seconds}} segundos. Una vez completado, podrá canjearlo por {{firstSymbol}}.",
         "queue-info_other": "{{peggedToken}} ingresará a una cola con un período de espera de {{seconds}} segundos. Una vez completado, podrá canjearlo por {{allButLast}}, o {{lastSymbol}}.",

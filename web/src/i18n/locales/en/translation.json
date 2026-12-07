@@ -606,6 +606,7 @@
       "form": {
         "allowance-error": "Error loading allowance",
         "balance": "Balance",
+        "deposit-cap-error": "Error loading deposit cap",
         "preview-error": "Failed to calculate amount to receive",
         "queue-info_one": "{{peggedToken}} will enter a queue with a {{seconds}}-second cooldown. Once complete, you can redeem it for {{firstSymbol}}.",
         "queue-info_other": "{{peggedToken}} will enter a queue with a {{seconds}}-second cooldown. Once complete, you can redeem it for {{allButLast}} or {{lastSymbol}}.",

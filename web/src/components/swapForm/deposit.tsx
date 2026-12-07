@@ -296,6 +296,9 @@ export function Deposit({
   const isAllowanceError = () =>
     isNeedsApprovalError || stakeAfterSwap.isAllowanceError;
 
+  const isMaxDepositError = () =>
+    maxDepositQuery.isError && maxDepositQuery.data === undefined;
+
   const mint = function (withApproval: boolean) {
     setFlowStatus(withApproval ? "approving" : "deposit-ready");
     depositMutation.mutate(undefined, {
@@ -316,6 +319,7 @@ export function Deposit({
     e.preventDefault();
     if (
       !inputError &&
+      !isMaxDepositError() &&
       needsApproval !== undefined &&
       tokenConfig?.depositActive &&
       depositPreview !== undefined
@@ -384,6 +388,7 @@ export function Deposit({
           isActiveError={isTokenConfigError}
           isAllowanceError={isAllowanceError()}
           isLoading={isLoading()}
+          isMaxDepositError={isMaxDepositError()}
           isPreviewError={isDepositPreviewError}
         />
       </Form>
