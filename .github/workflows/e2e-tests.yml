@@ -48,6 +48,7 @@ jobs:
         env:
           DEBUG: pw:webserver
           VITE_RPC_URL_MAINNET: ${{ secrets.INFURA_API }} # zizmor: ignore[secrets-outside-env] -- TODO: move INFURA_API to an environment
+      - run: PATH="$HOME/.foundry/bin:$PATH" pnpm --filter @vetro-protocol/tx-flow run test:e2e --shard=${{ matrix.shard }}/3
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
