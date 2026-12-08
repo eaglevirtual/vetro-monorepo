@@ -56,7 +56,11 @@ export const useSwapRequestRedeemFees = function ({
   const { address: owner } = useAccount();
   const client = useEthereumClient();
 
-  const { data: gasUnits, isError: isGasUnitsError } = useQuery(
+  const {
+    data: gasUnits,
+    fetchStatus: gasUnitsFetchStatus,
+    isError: isGasUnitsError,
+  } = useQuery(
     requestRedeemGasUnitsOptions({
       amount,
       approveAmount,
@@ -70,6 +74,7 @@ export const useSwapRequestRedeemFees = function ({
   return useEstimateFees({
     chainId: mainnet.id,
     gasUnits,
+    gasUnitsFetchStatus,
     isGasUnitsError,
   });
 };

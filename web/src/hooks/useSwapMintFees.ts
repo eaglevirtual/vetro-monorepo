@@ -95,7 +95,11 @@ export const useSwapMintFees = function ({
   const { address: owner } = useAccount();
   const client = useEthereumClient();
 
-  const { data: gasUnits, isError: isGasUnitsError } = useQuery(
+  const {
+    data: gasUnits,
+    fetchStatus: gasUnitsFetchStatus,
+    isError: isGasUnitsError,
+  } = useQuery(
     mintGasUnitsOptions({
       amount,
       approveAmount,
@@ -111,6 +115,7 @@ export const useSwapMintFees = function ({
   return useEstimateFees({
     chainId: mainnet.id,
     gasUnits,
+    gasUnitsFetchStatus,
     isGasUnitsError,
   });
 };

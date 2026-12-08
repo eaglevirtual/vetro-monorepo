@@ -1,7 +1,7 @@
 import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
 import { useNeedsApproval } from "@hemilabs/react-hooks/useNeedsApproval";
 import { useTokenBalance } from "@hemilabs/react-hooks/useTokenBalance";
-import type { FetchStatus, QueryStatus } from "@tanstack/react-query";
+import type { QueryStatus } from "@tanstack/react-query";
 import { ApproveSection } from "components/approveSection";
 import { Button } from "components/base/button";
 import { Toast } from "components/base/toast";
@@ -195,7 +195,7 @@ export function TwoStepRedeem({
 
   const networkFee = {
     data: networkFeeQueryData.fees,
-    fetchStatus: (amountBigInt > 0n ? "fetching" : "idle") as FetchStatus,
+    fetchStatus: networkFeeQueryData.fetchStatus,
     status: (networkFeeQueryData.isError ? "error" : "pending") as QueryStatus,
   };
 
