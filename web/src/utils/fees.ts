@@ -1,4 +1,14 @@
+import type { useEstimateFees } from "@hemilabs/react-hooks/useEstimateFees";
 import { formatUnits } from "viem";
+
+export const toNetworkFee = function ({
+  fees,
+  fetchStatus,
+  isError,
+}: ReturnType<typeof useEstimateFees>) {
+  const status = isError ? "error" : "pending";
+  return { data: fees, fetchStatus, status } as const;
+};
 
 export const sumFees = function (fees: (bigint | undefined)[]) {
   if (fees.every((fee): fee is bigint => fee !== undefined)) {

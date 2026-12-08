@@ -1,5 +1,22 @@
-import { sumFees, weiToUsd } from "utils/fees";
+import { sumFees, toNetworkFee, weiToUsd } from "utils/fees";
 import { describe, expect, it } from "vitest";
+
+describe("toNetworkFee", function () {
+  it("preserves the fee and fetch status", function () {
+    expect(
+      toNetworkFee({ fees: 123n, fetchStatus: "idle", isError: false }),
+    ).toEqual({ data: 123n, fetchStatus: "idle", status: "pending" });
+    expect(
+      toNetworkFee({ fees: undefined, fetchStatus: "paused", isError: false }),
+    ).toEqual({ data: undefined, fetchStatus: "paused", status: "pending" });
+  });
+
+  it("preserves errors while fetching", function () {
+    expect(
+      toNetworkFee({ fees: undefined, fetchStatus: "fetching", isError: true }),
+    ).toEqual({ data: undefined, fetchStatus: "fetching", status: "error" });
+  });
+});
 
 describe("sumFees", function () {
   it("returns undefined when any fee is undefined", function () {

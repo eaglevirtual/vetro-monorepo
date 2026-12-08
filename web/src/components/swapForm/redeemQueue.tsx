@@ -1,5 +1,4 @@
 import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
-import type { QueryStatus } from "@tanstack/react-query";
 import { SectionHeader } from "components/base/sectionHeader";
 import { useActivityTracking } from "hooks/useActivityTracking";
 import { useAmount } from "hooks/useAmount";
@@ -126,19 +125,13 @@ function ActiveRedeemDrawer({
       title: `${t("nav.swap")} · ${t("pages.swap.redeem-queue.redeem")}`,
     });
 
-  const networkFeeQueryData = useSwapRedeemFees({
+  const networkFee = useSwapRedeemFees({
     amount: amountBigInt,
     approveAmount: undefined,
     fromToken: peggedToken,
     minAmountOut,
     tokenOut: toToken.address,
   });
-
-  const networkFee = {
-    data: networkFeeQueryData.fees,
-    fetchStatus: networkFeeQueryData.fetchStatus,
-    status: (networkFeeQueryData.isError ? "error" : "pending") as QueryStatus,
-  };
 
   const protocolFeeQueryData = useRedeemFee({
     gatewayAddress: peggedToken.gatewayAddress,

@@ -2,7 +2,6 @@ import { useAddTokenToWallet } from "@hemilabs/react-hooks/useAddTokenToWallet";
 import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
 import { useNeedsApproval } from "@hemilabs/react-hooks/useNeedsApproval";
 import { useTokenBalance } from "@hemilabs/react-hooks/useTokenBalance";
-import type { QueryStatus } from "@tanstack/react-query";
 import { ApproveSection } from "components/approveSection";
 import { RenderFiatValue } from "components/base/fiatValue";
 import { Toast, type ToastContent } from "components/base/toast";
@@ -245,7 +244,7 @@ export function Deposit({
   });
 
   // This is measured in ETH - paid to the network for operating
-  const networkFeeQueryData = useSwapMintFees({
+  const networkFee = useSwapMintFees({
     amount: amountBigInt,
     approveAmount,
     fromToken,
@@ -312,12 +311,6 @@ export function Deposit({
       setIsDrawerOpen(true);
     }
   }
-
-  const networkFee = {
-    data: networkFeeQueryData.fees,
-    fetchStatus: networkFeeQueryData.fetchStatus,
-    status: (networkFeeQueryData.isError ? "error" : "pending") as QueryStatus,
-  };
 
   return (
     <>

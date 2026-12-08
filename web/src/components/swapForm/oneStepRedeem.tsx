@@ -1,7 +1,6 @@
 import { useNativeBalance } from "@hemilabs/react-hooks/useNativeBalance";
 import { useNeedsApproval } from "@hemilabs/react-hooks/useNeedsApproval";
 import { useTokenBalance } from "@hemilabs/react-hooks/useTokenBalance";
-import type { QueryStatus } from "@tanstack/react-query";
 import { ApproveSection } from "components/approveSection";
 import { RenderFiatValue } from "components/base/fiatValue";
 import { Toast } from "components/base/toast";
@@ -215,7 +214,7 @@ export function OneStepRedeem({
     tokenBalance: fromTokenBalance,
   });
 
-  const networkFeeQueryData = useSwapRedeemFees({
+  const networkFee = useSwapRedeemFees({
     amount: amountBigInt,
     approveAmount,
     fromToken,
@@ -236,12 +235,6 @@ export function OneStepRedeem({
     minAmountOut,
     tokenOut: toToken.address,
   });
-
-  const networkFee = {
-    data: networkFeeQueryData.fees,
-    fetchStatus: networkFeeQueryData.fetchStatus,
-    status: (networkFeeQueryData.isError ? "error" : "pending") as QueryStatus,
-  };
 
   const balancesLoaded =
     nativeBalance !== undefined && fromTokenBalance !== undefined;

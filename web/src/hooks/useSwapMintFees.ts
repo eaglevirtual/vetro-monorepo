@@ -5,6 +5,7 @@ import { fetchMintGasUnits } from "fetchers/fetchMintGasUnits";
 import { mainnet } from "networks/mainnet";
 import { depositGasUnitsOptions } from "pages/earn/hooks/useDepositFees";
 import type { TokenWithGateway } from "types";
+import { toNetworkFee } from "utils/fees";
 import { type Address, type Chain, type Client } from "viem";
 import { useAccount } from "wagmi";
 
@@ -112,10 +113,12 @@ export const useSwapMintFees = function ({
     }),
   );
 
-  return useEstimateFees({
+  const fees = useEstimateFees({
     chainId: mainnet.id,
     gasUnits,
     gasUnitsFetchStatus,
     isGasUnitsError,
   });
+
+  return toNetworkFee(fees);
 };
