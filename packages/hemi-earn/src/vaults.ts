@@ -11,11 +11,15 @@ export type HemiEarnVault = {
   curators?: string[];
   /** Whether the vault is delisted. A delisted vault is never removed from the list, so frontends keep its metadata while holders withdraw from it. */
   delisted: boolean;
+  /** Vetro-hosted page with the vault's fees. */
+  feeScheduleUrl: string;
   /** Full legal name of the vault operator. */
   operator: string;
   /** How long a cross-chain transfer usually takes, in either direction, in seconds. */
   typicalTransferTime: number;
 };
+
+const feeScheduleUrl = "https://docs.vetro.org/mechanics/fees#hemi-earn";
 
 // Frontends offer the vaults that are not delisted, in this order.
 export const hemiEarnVaults: HemiEarnVault[] = [
@@ -24,6 +28,7 @@ export const hemiEarnVaults: HemiEarnVault[] = [
     apyIncludesFees: true,
     curators: ["Armitage by Wintermute", "Sky Money", "Stake DAO"],
     delisted: false,
+    feeScheduleUrl,
     operator: "Vetro Service & Support Corp.",
     typicalTransferTime: 5 * 60,
   },
@@ -32,6 +37,7 @@ export const hemiEarnVaults: HemiEarnVault[] = [
     apyIncludesFees: true,
     curators: ["Stake DAO"],
     delisted: false,
+    feeScheduleUrl,
     operator: "Vetro Service & Support Corp.",
     typicalTransferTime: 5 * 60,
   },
