@@ -328,7 +328,7 @@ The Terms are configured through the `HEMI_EARN_TERMS_*` variables, so publishin
 The response also has everything else needed to sign the acceptance (see `POST /hemi-earn/terms/acceptance`), so frontends don't need to hardcode it.
 The response is never cached, so a version change applies immediately.
 
-To calculate a new Terms version, run `pnpm --filter @vetro-protocol/api run terms:hash` from the repository root. The script downloads the Terms page, extracts the text from its “Terms of Use” heading through “— END OF TERMS OF USE —”, and prints the keccak256 hash of the extracted UTF-8 text. Set that hash in `HEMI_EARN_TERMS_HASH` and a new version in `HEMI_EARN_TERMS_VERSION`. Any change to the Terms text changes the hash and requires a new version, which makes every wallet accept again.
+To calculate a new Terms hash, run `pnpm --filter @vetro-protocol/api run terms:hash` from the repository root. The script downloads the Terms page, extracts the text from its “Terms of Use” heading through “— END OF TERMS OF USE —”, and prints the keccak256 hash of the extracted UTF-8 text. Set that hash in `HEMI_EARN_TERMS_HASH` and a new version in `HEMI_EARN_TERMS_VERSION`. Any change to the Terms text changes the hash and requires a new version, which makes every wallet accept again.
 
 #### Sample Response
 
