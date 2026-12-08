@@ -28,9 +28,7 @@ const maxDepositOptions = ({
 }) =>
   queryOptions({
     enabled: !!client,
-    queryFn: async () =>
-      (await getMaxDeposit(client!, { address: gatewayAddress, tokenIn })) ??
-      null,
+    queryFn: () => getMaxDeposit(client!, { address: gatewayAddress, tokenIn }),
     queryKey: maxDepositQueryKey({
       chainId,
       gatewayAddress,

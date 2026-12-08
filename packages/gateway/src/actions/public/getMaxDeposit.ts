@@ -27,21 +27,6 @@ export async function getMaxDeposit(
     throw new Error("Token is invalid");
   }
 
-  const version = await readContract(client, {
-    abi: gatewayAbi,
-    address: parameters.address,
-    functionName: "VERSION",
-  });
-  const versionMatch = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
-
-  if (!versionMatch) {
-    throw new Error(`Gateway version is invalid: ${version}`);
-  }
-
-  if (Number(versionMatch[1]) < 2) {
-    return undefined;
-  }
-
   return readContract(client, {
     abi: gatewayAbi,
     address: parameters.address,

@@ -61,7 +61,7 @@ const validParameters = {
 describe("deposit", function () {
   beforeEach(function () {
     vi.mocked(getTreasury).mockResolvedValue(mockTreasuryAddress);
-    vi.mocked(getMaxDeposit).mockResolvedValue(undefined);
+    vi.mocked(getMaxDeposit).mockResolvedValue(validParameters.amountIn);
     vi.mocked(getTokenConfig).mockResolvedValue({
       decimals: 18,
       depositActive: true,

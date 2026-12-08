@@ -4,13 +4,6 @@ export const gatewayAbi = [
   ...treasuryAbi.filter((entry) => entry.type === "error"),
   {
     inputs: [],
-    name: "VERSION",
-    outputs: [{ type: "string" }],
-    stateMutability: "view",
-    type: "function",
-  },
-  {
-    inputs: [],
     name: "PEGGED_TOKEN",
     outputs: [{ type: "address" }],
     stateMutability: "view",

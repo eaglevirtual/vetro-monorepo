@@ -191,16 +191,6 @@ describe("getInputError", function () {
     expect(result).toBeUndefined();
   });
 
-  it("returns undefined when maxDeposit is null on gateways without deposit caps", function () {
-    const result = getInputError({
-      amount: 200n,
-      maxDeposit: null,
-      nativeBalance: 100n,
-      tokenBalance: 1000n,
-    });
-    expect(result).toBeUndefined();
-  });
-
   it("returns undefined when depositPreview equals maxMint", function () {
     const result = getInputError({
       amount: 500n,

@@ -21,36 +21,12 @@ describe("getMaxDeposit", function () {
     vi.mocked(readContract).mockReset();
   });
 
-  it("throws if the gateway version is invalid", async function () {
-    vi.mocked(readContract).mockResolvedValueOnce("invalid");
-
-    await expect(getMaxDeposit(client, validParameters)).rejects.toThrow(
-      "Gateway version is invalid: invalid",
-    );
-  });
-
-  it("returns undefined without reading the cap on gateway versions before 2.0.0", async function () {
-    vi.mocked(readContract).mockResolvedValueOnce("1.9.9");
-
-    await expect(
-      getMaxDeposit(client, validParameters),
-    ).resolves.toBeUndefined();
-
-    expect(readContract).toHaveBeenCalledExactlyOnceWith(client, {
-      abi: expect.anything(),
-      address: validParameters.address,
-      functionName: "VERSION",
-    });
-  });
-
-  it("reads maxDeposit on gateway version 2.0.0 and later", async function () {
-    vi.mocked(readContract)
-      .mockResolvedValueOnce("2.0.0")
-      .mockResolvedValueOnce(123n);
+  it("reads maxDeposit from the gateway", async function () {
+    vi.mocked(readContract).mockResolvedValueOnce(123n);
 
     await expect(getMaxDeposit(client, validParameters)).resolves.toBe(123n);
 
-    expect(readContract).toHaveBeenNthCalledWith(2, client, {
+    expect(readContract).toHaveBeenCalledExactlyOnceWith(client, {
       abi: expect.anything(),
       address: validParameters.address,
       args: [validParameters.tokenIn],
@@ -58,24 +34,13 @@ describe("getMaxDeposit", function () {
     });
   });
 
-  it("rejects if reading VERSION fails", async function () {
+  it("rejects if reading maxDeposit fails", async function () {
     vi.mocked(readContract).mockRejectedValueOnce(new Error("RPC failed"));
 
     await expect(getMaxDeposit(client, validParameters)).rejects.toThrow(
       "RPC failed",
     );
     expect(readContract).toHaveBeenCalledTimes(1);
-  });
-
-  it("rejects if reading maxDeposit fails", async function () {
-    vi.mocked(readContract)
-      .mockResolvedValueOnce("2.0.0")
-      .mockRejectedValueOnce(new Error("RPC failed"));
-
-    await expect(getMaxDeposit(client, validParameters)).rejects.toThrow(
-      "RPC failed",
-    );
-    expect(readContract).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an invalid gateway address", async function () {

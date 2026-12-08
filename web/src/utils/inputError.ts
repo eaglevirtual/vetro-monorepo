@@ -6,14 +6,6 @@ const exceedsLimit = ({
   preview: bigint | undefined;
 }) => preview !== undefined && limit !== undefined && preview > limit;
 
-const exceedsMaxDeposit = ({
-  amount,
-  maxDeposit,
-}: {
-  amount: bigint;
-  maxDeposit: bigint | null | undefined;
-}) => maxDeposit !== undefined && maxDeposit !== null && amount > maxDeposit;
-
 export function getInputError({
   amount,
   depositPreview,
@@ -26,7 +18,7 @@ export function getInputError({
 }: {
   amount: bigint;
   depositPreview?: bigint;
-  maxDeposit?: bigint | null;
+  maxDeposit?: bigint;
   maxMint?: bigint;
   maxWithdraw?: bigint;
   nativeBalance: bigint | undefined;
@@ -48,7 +40,7 @@ export function getInputError({
   if (exceedsLimit({ limit: maxMint, preview: depositPreview })) {
     return "exceeds-max-mint";
   }
-  if (exceedsMaxDeposit({ amount, maxDeposit })) {
+  if (exceedsLimit({ limit: maxDeposit, preview: amount })) {
     return "exceeds-deposit-cap";
   }
   return undefined;

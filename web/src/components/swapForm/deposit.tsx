@@ -63,7 +63,7 @@ type Props = {
 
 const getActiveMaxDeposit = (
   depositActive: boolean | undefined,
-  maxDeposit: bigint | null | undefined,
+  maxDeposit: bigint | undefined,
 ) => (depositActive ? maxDeposit : undefined);
 
 export function Deposit({

@@ -201,7 +201,7 @@ const runDeposit = (
         tokenIn,
       });
 
-      if (maxDeposit !== undefined && amountIn > maxDeposit) {
+      if (amountIn > maxDeposit) {
         emitter.emit(
           "deposit-failed-validation",
           "Amount exceeds the maximum deposit for this token",
