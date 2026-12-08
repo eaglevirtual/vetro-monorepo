@@ -13,6 +13,7 @@ import { TokenBalance } from "components/tokenInput/tokenBalance";
 import { TokenSelectorReadOnly } from "components/tokenSelectorReadOnly";
 import { useActivityTracking } from "hooks/useActivityTracking";
 import { useDeposit } from "hooks/useDeposit";
+import { useMaxDeposit } from "hooks/useMaxDeposit";
 import { useMaxMint } from "hooks/useMaxMint";
 import { useMintFee } from "hooks/useMintFee";
 import { usePreviewDeposit } from "hooks/usePreviewDeposit";
@@ -58,6 +59,11 @@ type Props = {
   toToken: TokenWithGateway;
   whitelistedTokens: TokenWithGateway[];
 };
+
+const getActiveMaxDeposit = (
+  depositActive: boolean | undefined,
+  maxDeposit: bigint | undefined,
+) => (depositActive ? maxDeposit : undefined);
 
 export function Deposit({
   amountBigInt,
@@ -107,6 +113,12 @@ export function Deposit({
   });
 
   const { data: nativeBalanceData } = useNativeBalance(mainnet.id);
+
+  const maxDepositQuery = useMaxDeposit({
+    gatewayAddress: fromToken.gatewayAddress,
+    tokenIn: fromToken.address,
+  });
+  const { data: maxDeposit } = maxDepositQuery;
 
   const { data: needsApproval, isError: isNeedsApprovalError } =
     useNeedsApproval({
@@ -238,6 +250,7 @@ export function Deposit({
   const inputError = getInputError({
     amount: amountBigInt,
     depositPreview,
+    maxDeposit: getActiveMaxDeposit(tokenConfig?.depositActive, maxDeposit),
     maxMint,
     nativeBalance,
     tokenBalance: fromTokenBalance,
@@ -275,11 +288,15 @@ export function Deposit({
     depositPreview === undefined ||
     needsApproval === undefined ||
     tokenConfig === undefined ||
+    maxDepositQuery.isLoading ||
     (maxMint === undefined && !isMaxMintError) ||
     stakeAfterSwap.isLoading;
 
   const isAllowanceError = () =>
     isNeedsApprovalError || stakeAfterSwap.isAllowanceError;
+
+  const isMaxDepositError = () =>
+    maxDepositQuery.isError && maxDepositQuery.data === undefined;
 
   const mint = function (withApproval: boolean) {
     setFlowStatus(withApproval ? "approving" : "deposit-ready");
@@ -301,6 +318,7 @@ export function Deposit({
     e.preventDefault();
     if (
       !inputError &&
+      !isMaxDepositError() &&
       needsApproval !== undefined &&
       tokenConfig?.depositActive &&
       depositPreview !== undefined
@@ -363,6 +381,7 @@ export function Deposit({
           isActiveError={isTokenConfigError}
           isAllowanceError={isAllowanceError()}
           isLoading={isLoading()}
+          isMaxDepositError={isMaxDepositError()}
           isPreviewError={isDepositPreviewError}
         />
       </Form>

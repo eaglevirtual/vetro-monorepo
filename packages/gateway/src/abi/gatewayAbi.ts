@@ -83,6 +83,13 @@ export const gatewayAbi = [
     type: "function",
   },
   {
+    inputs: [{ name: "tokenIn_", type: "address" }],
+    name: "maxDeposit",
+    outputs: [{ type: "uint256" }],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
     inputs: [{ name: "tokenOut_", type: "address" }],
     name: "maxWithdraw",
     outputs: [{ type: "uint256" }],
@@ -329,6 +336,15 @@ export const gatewayAbi = [
       { name: "available", type: "uint256" },
     ],
     name: "ExceededMaxMint",
+    type: "error",
+  },
+  {
+    inputs: [
+      { name: "token", type: "address" },
+      { name: "newNetDeposited", type: "uint256" },
+      { name: "depositCap", type: "uint256" },
+    ],
+    name: "ExceededDepositCap",
     type: "error",
   },
   {

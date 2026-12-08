@@ -20,6 +20,7 @@ type Props = {
   isActiveError?: boolean;
   isAllowanceError: boolean;
   isLoading: boolean;
+  isMaxDepositError?: boolean;
   isPreviewError: boolean;
 };
 
@@ -30,6 +31,7 @@ export function SubmitButton({
   isActiveError = false,
   isAllowanceError,
   isLoading,
+  isMaxDepositError = false,
   isPreviewError,
 }: Props) {
   const { t } = useTranslation();
@@ -74,6 +76,14 @@ export function SubmitButton({
     if (isAllowanceError) {
       return (
         <Button {...buttonProps}>{t("pages.swap.form.allowance-error")}</Button>
+      );
+    }
+
+    if (isMaxDepositError) {
+      return (
+        <Button {...buttonProps}>
+          {t("pages.swap.form.deposit-cap-error")}
+        </Button>
       );
     }
 

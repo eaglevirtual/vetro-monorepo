@@ -32,6 +32,7 @@
     "connect-wallet": "Conectar billetera",
     "enter-amount": "Ingrese un monto",
     "exceeds-debt": "El monto excede la deuda",
+    "exceeds-deposit-cap": "El monto excede el límite de depósito de este token",
     "exceeds-max-mint": "El monto excede el límite de acuñación",
     "exceeds-max-request": "El monto excede el límite de solicitud",
     "geo-restriction-title": "Vetro no está disponible en su país",
@@ -611,6 +612,7 @@
       "form": {
         "allowance-error": "No se pudo cargar el monto autorizado",
         "balance": "Saldo",
+        "deposit-cap-error": "No se pudo cargar el límite de depósito",
         "preview-error": "No se pudo calcular el monto a recibir",
         "queue-info_one": "{{peggedToken}} ingresará a una cola con un período de espera de {{seconds}} segundos. Una vez completado, podrá canjearlo por {{firstSymbol}}.",
         "queue-info_other": "{{peggedToken}} ingresará a una cola con un período de espera de {{seconds}} segundos. Una vez completado, podrá canjearlo por {{allButLast}}, o {{lastSymbol}}.",

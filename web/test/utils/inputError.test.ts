@@ -159,6 +159,38 @@ describe("getInputError", function () {
     expect(result).toBe("exceeds-max-mint");
   });
 
+  it("returns 'exceeds-deposit-cap' when amount exceeds maxDeposit", function () {
+    const result = getInputError({
+      amount: 201n,
+      maxDeposit: 200n,
+      nativeBalance: 100n,
+      tokenBalance: 1000n,
+    });
+    expect(result).toBe("exceeds-deposit-cap");
+  });
+
+  it("returns 'exceeds-max-mint' when both mint and deposit limits are exceeded", function () {
+    const result = getInputError({
+      amount: 201n,
+      depositPreview: 150n,
+      maxDeposit: 200n,
+      maxMint: 100n,
+      nativeBalance: 100n,
+      tokenBalance: 1000n,
+    });
+    expect(result).toBe("exceeds-max-mint");
+  });
+
+  it("returns undefined when amount equals maxDeposit", function () {
+    const result = getInputError({
+      amount: 200n,
+      maxDeposit: 200n,
+      nativeBalance: 100n,
+      tokenBalance: 1000n,
+    });
+    expect(result).toBeUndefined();
+  });
+
   it("returns undefined when depositPreview equals maxMint", function () {
     const result = getInputError({
       amount: 500n,
