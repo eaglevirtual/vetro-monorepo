@@ -184,6 +184,10 @@ The value of one share token in the pegged token, over time.
 
 The APY of the staking vault, over time.
 
+##### Yield allocation
+
+The same card as in Accounting. The Yield allocation section under Accounting describes it.
+
 #### Accounting
 
 ##### Projected protocol revenue

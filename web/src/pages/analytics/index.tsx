@@ -160,13 +160,19 @@ export const Analytics = function () {
               />
             </div>
           </AllocationRow>
-          <AllocationRow isLast>
+          <AllocationRow>
             <div className="flex-1 px-3 md:px-14">
               <ApyHistoryCard
                 peggedToken={selectedToken}
                 peggedTokenError={isPeggedTokensError}
               />
             </div>
+          </AllocationRow>
+          <AllocationRow isLast>
+            <YieldCard
+              peggedToken={selectedToken}
+              peggedTokenError={isPeggedTokensError}
+            />
           </AllocationRow>
         </>
       ) : (
