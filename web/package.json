@@ -19,7 +19,7 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@hemilabs/react-hooks": "1.6.0",
+    "@hemilabs/react-hooks": "2.0.0",
     "@hemilabs/wallet-watch-asset": "1.0.2",
     "@marsidev/react-turnstile": "1.5.3",
     "@morpho-org/blue-sdk": "8.0.1",

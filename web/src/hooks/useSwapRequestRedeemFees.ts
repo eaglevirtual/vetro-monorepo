@@ -3,6 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { fetchRequestRedeemGasUnits } from "fetchers/fetchRequestRedeemGasUnits";
 import { mainnet } from "networks/mainnet";
 import type { TokenWithGateway } from "types";
+import { toNetworkFee } from "utils/fees";
 import type { Address, Chain, Client } from "viem";
 import { useAccount } from "wagmi";
 
@@ -56,7 +57,11 @@ export const useSwapRequestRedeemFees = function ({
   const { address: owner } = useAccount();
   const client = useEthereumClient();
 
-  const { data: gasUnits, isError: isGasUnitsError } = useQuery(
+  const {
+    data: gasUnits,
+    fetchStatus: gasUnitsFetchStatus,
+    isError: isGasUnitsError,
+  } = useQuery(
     requestRedeemGasUnitsOptions({
       amount,
       approveAmount,
@@ -67,9 +72,12 @@ export const useSwapRequestRedeemFees = function ({
     }),
   );
 
-  return useEstimateFees({
+  const fees = useEstimateFees({
     chainId: mainnet.id,
     gasUnits,
+    gasUnitsFetchStatus,
     isGasUnitsError,
   });
+
+  return toNetworkFee(fees);
 };
