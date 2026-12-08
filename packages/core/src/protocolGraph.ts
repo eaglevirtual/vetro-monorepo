@@ -13,7 +13,7 @@ export const gateways: Gateway[] = [
     // VUSD
     peggedToken: "0xCa83DDE9c22254f58e771bE5E157773212AcBAc3",
     stakingVault: sVusdAddress,
-    treasury: "0xC8317A10385BE07901A4c9ee3d06E1D83AE378c9",
+    treasury: "0x32e947FE3A8e978FBE1CEEab8d51bC7a9c881b3e",
     whitelistedTokens: [
       // USDT
       "0xdAC17F958D2ee523a2206206994597C13D831ec7",
@@ -30,7 +30,7 @@ export const gateways: Gateway[] = [
     // vetBTC
     peggedToken: "0xf196C68233464A16CFDa319a47c21f4cECa62001",
     stakingVault: sVetBtcAddress,
-    treasury: "0xd25a7b0b817fD816d0995eC67fb70e75EE65Bd7F",
+    treasury: "0x90022E45A1E5106D2be132456ea5712490cdB3CF",
     whitelistedTokens: [
       // WBTC
       "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599",
