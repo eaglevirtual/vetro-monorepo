@@ -19,6 +19,8 @@ export type HemiEarnVault = {
   typicalTransferTime: number;
 };
 
+const feeScheduleUrl = "https://docs.vetro.org/mechanics/fees#hemi-earn";
+
 // Frontends offer the vaults that are not delisted, in this order.
 export const hemiEarnVaults: HemiEarnVault[] = [
   {
@@ -26,7 +28,7 @@ export const hemiEarnVaults: HemiEarnVault[] = [
     apyIncludesFees: true,
     curators: ["Armitage by Wintermute", "Sky Money", "Stake DAO"],
     delisted: false,
-    feeScheduleUrl: "https://docs.vetro.org/mechanics/fees",
+    feeScheduleUrl,
     operator: "Vetro Service & Support Corp.",
     typicalTransferTime: 5 * 60,
   },
@@ -35,7 +37,7 @@ export const hemiEarnVaults: HemiEarnVault[] = [
     apyIncludesFees: true,
     curators: ["Stake DAO"],
     delisted: false,
-    feeScheduleUrl: "https://docs.vetro.org/mechanics/fees",
+    feeScheduleUrl,
     operator: "Vetro Service & Support Corp.",
     typicalTransferTime: 5 * 60,
   },
