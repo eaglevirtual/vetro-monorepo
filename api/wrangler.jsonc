@@ -116,11 +116,9 @@
       "vars": {
         "CONTACT_FORM_RECIPIENT": "support@vetro.org",
         "CONTACT_FORM_SENDER": "noreply@forms.vetro.org",
-        // TODO: set the production Terms hash.
-        "HEMI_EARN_TERMS_HASH": "",
+        "HEMI_EARN_TERMS_HASH": "0xe0a1874b1ebb971aa5c936e60972bc2832148393bafa61137b86c49edd63ef68",
         "HEMI_EARN_TERMS_URL": "https://vetro.org/terms-of-use",
-        // TODO: set the production Terms version.
-        "HEMI_EARN_TERMS_VERSION": "",
+        "HEMI_EARN_TERMS_VERSION": "2026-12-04",
         "ORIGINS": "https://app.vetro.org,https://beta.vetro.org,https://app.letshamsterdance.xyz,https://*.hemi.xyz,https://*-hemi-portal-staging.hemilabs.workers.dev,https://vetro-dashboard.hemi-internal.com",
         "PORTAL_API_URL": "https://portal-api.hemi.xyz",
         "SENTRY_DSN": "https://fc941b61bc1aaaa28545687b7ca97fc6@o4508162066350080.ingest.de.sentry.io/4511626274209873",
