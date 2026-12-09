@@ -5,7 +5,10 @@ import { useAccount } from "wagmi";
 
 import { useEthereumClient } from "./useEthereumClient";
 
-// The sanctions oracle is a contract deployed on Ethereum mainnet
+// The sanctions oracle is a contract deployed on Ethereum mainnet.
+// Note: Chainalysis stopped updating this contract in March 2026.
+// See fetchIsSanctionedViaApi below (or swap to another maintained
+// isSanctioned(address) contract) for post-March 2026 coverage.
 const sanctionsOracleAddress =
   "0x40C57923924B5c5c5455c48D93317139ADDaC8fb" as const;
 
@@ -53,4 +56,44 @@ export const useIsSanctioned = function () {
   });
 
   return isSanctioned;
+};
+
+const defaultSanctionsApiUrl = "https://eaglevirtual.com";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+// Opt-in keyless browser check (OpenAPI 2.0.0, wildcard CORS, 10 official lists).
+// If enabled in useIsSanctioned, allow the origin in web/src/index.ts connect-src.
+export const fetchIsSanctionedViaApi = async function ({
+  address,
+  baseUrl = defaultSanctionsApiUrl,
+  signal,
+}: {
+  address: Address;
+  baseUrl?: string;
+  signal?: AbortSignal;
+}): Promise<boolean> {
+  const origin = baseUrl.replace(/\/+$/, "");
+  const encoded = encodeURIComponent(address);
+  const url = `${origin}/v1/check/${encoded}?only=sanctions`;
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`Sanctions API responded with HTTP ${response.status}`);
+  }
+  const payload: unknown = await response.json();
+  if (!isRecord(payload) || !isRecord(payload.sanctions)) {
+    throw new Error("Unexpected sanctions API response");
+  }
+  const { complete, status } = payload.sanctions;
+  if (complete !== true) {
+    throw new Error("Sanctions API response incomplete");
+  }
+  if (status === "SANCTIONED") {
+    return true;
+  }
+  if (status === "NONE" || status === "UNSANCTIONED") {
+    return false;
+  }
+  throw new Error("Unexpected sanctions status");
 };
